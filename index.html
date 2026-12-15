@@ -32,7 +32,7 @@
       left: 0;
       width: 100%;
       height: 100%;
-      transform: scaleX(-1); /* Mirror webcam */
+      transform: scaleX(-1);
     }
     #ui {
       text-align: center;
@@ -41,6 +41,7 @@
     }
     #status {
       font-weight: bold;
+      color: #00f0ff;
       margin-bottom: 8px;
     }
     .signs {
@@ -192,23 +193,19 @@
         const domain = detectDomain(results.landmarks);
 
         if (domain) {
-          // Change full screen background & text color
           document.body.style.backgroundColor = domain.bg;
           document.body.style.color = domain.text;
           banner.innerText = domain.name;
           banner.style.color = domain.text;
 
-          // Tint the webcam box as well
           ctx.fillStyle = domain.bg + "66";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         } else {
-          // Reset back to dark background
           document.body.style.backgroundColor = "#0a0a0c";
           document.body.style.color = "#ffffff";
           banner.innerText = "";
         }
 
-        // Draw hand tracking dots
         for (const landmarks of results.landmarks) {
           ctx.fillStyle = domain ? domain.text : "#00f0ff";
           for (const pt of landmarks) {
