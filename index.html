@@ -99,7 +99,7 @@
   </div>
 
   <script type="module">
-    const CDN_BASE = "https://unpkg.com";
+    const CDN_BASE = "https://jsdelivr.net";
     const MODEL_URL = "https://googleapis.com";
 
     const video = document.getElementById("webcam");
@@ -116,6 +116,7 @@
 
     startBtn.addEventListener("click", async () => {
       startBtn.disabled = true;
+      statusText.style.color = "#00f0ff";
       statusText.innerText = "Status: 1/4 Requesting camera...";
 
       try {
