@@ -1,289 +1,258 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JJK Domain Expansion</title>
   <style>
-    body { margin: 0; overflow: hidden; background: #050508; font-family: 'Segoe UI', sans-serif; }
-    video { display: none; }
-    canvas { display: block; width: 100vw; height: 100vh; transform: scaleX(-1); }
-    #hud {
-      position: absolute; top: 20px; left: 20px; color: white;
-      background: rgba(10, 10, 15, 0.85); padding: 15px 20px; border-radius: 12px;
-      border: 1px solid rgba(255,255,255,0.2); pointer-events: none; z-index: 10;
+    body {
+      margin: 0;
+      background: #0a0a0c;
+      color: #fff;
+      font-family: system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: hidden;
     }
-    #status { color: #00ff88; font-weight: bold; margin-bottom: 10px; }
-    #domain-title {
-      position: absolute; bottom: 40px; width: 100%; text-align: center;
-      color: white; font-size: 2.5rem; font-weight: 900; letter-spacing: 6px;
-      text-transform: uppercase; pointer-events: none; text-shadow: 0 0 20px currentColor;
-      opacity: 0; transition: opacity 0.3s; z-index: 10;
+    #container {
+      position: relative;
+      width: 640px;
+      height: 480px;
+      margin-top: 16px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 2px solid #333;
+      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    }
+    video, canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      transform: scaleX(-1); /* Mirror webcam */
+    }
+    #ui {
+      text-align: center;
+      z-index: 10;
+      margin-top: 10px;
+    }
+    #status {
+      font-weight: bold;
+      color: #00f0ff;
+      margin-bottom: 8px;
+    }
+    .signs {
+      display: flex;
+      gap: 16px;
+      font-size: 0.9rem;
+      background: rgba(255, 255, 255, 0.08);
+      padding: 10px 18px;
+      border-radius: 8px;
+    }
+    #domain-banner {
+      position: absolute;
+      bottom: 20px;
+      width: 100%;
+      text-align: center;
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      text-shadow: 0 0 15px #000;
+      pointer-events: none;
     }
   </style>
 </head>
 <body>
-  <div id="hud">
+  <div id="ui">
+    <h2>JJK Domain Expansion</h2>
     <div id="status">Status: Loading AI Model...</div>
-    <strong>Domain Expansion Detector</strong><br><br>
-    🤞 <b>Gojo (1 Hand):</b> Cross middle over index finger<br>
-    🙏 <b>Sukuna (2 Hands):</b> Press palms & fingers together<br>
-    👐 <b>Mahito (2 Hands):</b> Clasp hands with thumbs up<br>
-    💍 <b>Yuta (2 Hands):</b> Ring/pinky touch, index fingers up
+    <div class="signs">
+      <div>🤞 <b>Gojo:</b> Cross middle over index</div>
+      <div>🙏 <b>Sukuna:</b> Palms & fingers together</div>
+      <div>👐 <b>Mahito:</b> Clasp hands, thumbs up</div>
+      <div>💍 <b>Yuta:</b> Ring/pinky touch, index up</div>
+    </div>
   </div>
 
-  <div id="domain-title"></div>
-  <video id="webcam" autoplay playsinline></video>
-  <canvas id="canvas"></canvas>
+  <div id="container">
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas" width="640" height="480"></canvas>
+    <div id="domain-banner"></div>
+  </div>
 
   <script type="module">
-    import { HandLandmarker, FilesetResolver } from "https://jsdelivr.net";
+    import {
+      HandLandmarker,
+      FilesetResolver
+    } from "https://jsdelivr.net";
 
     const video = document.getElementById("webcam");
-    const canvas = document.getElementById("canvas");
+    const canvas = document.getElementById("output_canvas");
     const ctx = canvas.getContext("2d");
-    const titleEl = document.getElementById("domain-title");
-    const statusEl = document.getElementById("status");
+    const statusText = document.getElementById("status");
+    const banner = document.getElementById("domain-banner");
 
     let handLandmarker;
-    let particles = [];
-    let slashes = [];
-    let activeDomain = "NONE";
     let lastVideoTime = -1;
+    let particles = [];
 
+    // Helper: Distance between two 3D landmarks
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    // 1. Setup MediaPipe with Error Catching
-    async function setup() {
+    // Initialize MediaPipe HandLandmarker
+    async function init() {
       try {
         const vision = await FilesetResolver.forVisionTasks(
           "https://jsdelivr.net"
         );
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: "https://googleapis.com",
+            modelAssetPath:
+              "https://googleapis.com",
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numHands: 2
+          numHands: 2 // Required for 2-hand domains
         });
-        statusEl.innerText = "Status: Requesting Webcam...";
-        startWebcam();
+
+        statusText.innerText = "Status: Starting Camera...";
+        startCamera();
       } catch (err) {
-        statusEl.style.color = "#ff4444";
-        statusEl.innerText = "Model Error: " + err.message;
+        statusText.innerText = "Error loading model: " + err.message;
+        console.error(err);
       }
     }
 
-    async function startWebcam() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        video.srcObject = stream;
-        video.onloadedmetadata = () => {
-          video.play();
-          statusEl.innerText = "Status: Ready! Show your hands.";
-          loop();
-        };
-      } catch (err) {
-        statusEl.style.color = "#ff4444";
-        statusEl.innerText = "Webcam Blocked: Allow camera permissions & use HTTPS.";
-      }
+    async function startCamera() {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      video.srcObject = stream;
+      video.addEventListener("loadeddata", () => {
+        statusText.innerText = "Status: Ready! Make a hand sign.";
+        predict();
+      });
     }
 
-    // 2. Detect JJK Hand Signs
+    // Gesture Detection Logic
     function detectDomain(hands) {
-      if (!hands || hands.length === 0) return "NONE";
+      if (hands.length === 0) return null;
 
+      // 1-Hand Check: Gojo (Index & Middle extended and crossed/very close)
       for (const h of hands) {
         const indexUp = h[8].y < h[6].y;
         const middleUp = h[12].y < h[10].y;
         const ringDown = h[16].y > h[14].y;
         const pinkyDown = h[20].y > h[18].y;
-        const fingersCrossed = dist(h[8], h[12]) < 0.055;
+        const tipsClose = dist(h[8], h[12]) < 0.04;
 
-        if (indexUp && middleUp && ringDown && pinkyDown && fingersCrossed) {
-          return "GOJO";
+        if (indexUp && middleUp && ringDown && pinkyDown && tipsClose) {
+          return { name: "INFINITE VOID", color: "#38bdf8" };
         }
       }
 
+      // 2-Hand Checks
       if (hands.length === 2) {
-        const h1 = hands[0];
-        const h2 = hands[1];
-
+        const [h1, h2] = hands;
         const wristsClose = dist(h1[0], h2[0]) < 0.25;
-        const indexTipsClose = dist(h1[8], h2[8]) < 0.07;
-        const middleTipsClose = dist(h1[12], h2[12]) < 0.07;
-        const pinkyTipsClose = dist(h1[20], h2[20]) < 0.09;
-        const thumbsClose = dist(h1[4], h2[4]) < 0.08;
+        const indexTipsClose = dist(h1[8], h2[8]) < 0.08;
+        const middleTipsClose = dist(h1[12], h2[12]) < 0.08;
+        const ringTipsClose = dist(h1[16], h2[16]) < 0.08;
+        const pinkyTipsClose = dist(h1[20], h2[20]) < 0.08;
 
-        if (wristsClose && indexTipsClose && middleTipsClose && thumbsClose) {
-          return "SUKUNA";
+        // Sukuna: Prayer hands (all fingertips and wrists pressed together)
+        if (wristsClose && indexTipsClose && middleTipsClose && pinkyTipsClose) {
+          return { name: "MALEVOLENT SHRINE", color: "#ef4444" };
         }
-        if (wristsClose && pinkyTipsClose && !indexTipsClose && h1[8].y < h1[6].y && h2[8].y < h2[6].y) {
-          return "YUTA";
+
+        // Yuta: Ring/pinky touching, index fingers pointing up
+        const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
+        if (bothIndexUp && ringTipsClose && pinkyTipsClose && !indexTipsClose) {
+          return { name: "AUTHENTIC MUTUAL LOVE", color: "#f472b6" };
         }
-        if (dist(h1[9], h2[9]) < 0.09 && !indexTipsClose) {
-          return "MAHITO";
+
+        // Mahito: Hands clasped close together, both thumbs pointing up
+        const thumbsUp = h1[4].y < h1[2].y && h2[4].y < h2[2].y;
+        const palmsClose = dist(h1[9], h2[9]) < 0.15;
+        if (palmsClose && thumbsUp && !indexTipsClose) {
+          return { name: "SELF-EMBODIMENT OF PERFECTION", color: "#a855f7" };
         }
       }
 
-      return "NONE";
+      return null;
     }
 
-    // 3. Main Loop
-    function loop() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-
-      // Draw darkened webcam video in background so screen is never black
-      if (video.readyState >= 2) {
-        ctx.globalAlpha = 0.35;
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        ctx.globalAlpha = 1.0;
-      }
-
-      // Domain color tint
-      ctx.fillStyle = activeDomain === "GOJO" ? "rgba(0, 40, 80, 0.35)" :
-                      activeDomain === "SUKUNA" ? "rgba(80, 0, 0, 0.35)" :
-                      activeDomain === "MAHITO" ? "rgba(50, 0, 80, 0.35)" :
-                      activeDomain === "YUTA" ? "rgba(80, 20, 60, 0.35)" :
-                      "rgba(5, 5, 10, 0.3)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Only run detection when video has a new frame
-      if (video.currentTime !== lastVideoTime) {
-        lastVideoTime = video.currentTime;
-        const results = handLandmarker.detectForVideo(video, performance.now());
-        activeDomain = detectDomain(results.landmarks);
-        updateHUD(activeDomain);
-
-        // Draw tracking dots on fingers so you know it sees your hands
-        if (results.landmarks) {
-          for (const hand of results.landmarks) {
-            ctx.fillStyle = "#00ffcc";
-            for (const point of hand) {
-              ctx.beginPath();
-              ctx.arc(point.x * canvas.width, point.y * canvas.height, 4, 0, Math.PI * 2);
-              ctx.fill();
-            }
-          }
-        }
-
-        let cx = canvas.width / 2;
-        let cy = canvas.height / 2;
-        if (results.landmarks && results.landmarks.length > 0) {
-          cx = results.landmarks[0][9].x * canvas.width;
-          cy = results.landmarks[0][9].y * canvas.height;
-        }
-        spawnDomainEffects(activeDomain, cx, cy);
-      }
-
-      renderEffects();
-      requestAnimationFrame(loop);
-    }
-
-    function updateHUD(domain) {
-      const titles = {
-        GOJO: { text: "Unlimited Void", color: "#00f0ff" },
-        SUKUNA: { text: "Malevolent Shrine", color: "#ff1a1a" },
-        MAHITO: { text: "Self-Embodiment of Perfection", color: "#b829ff" },
-        YUTA: { text: "Authentic Mutual Love", color: "#ff66c4" }
-      };
-
-      if (titles[domain]) {
-        titleEl.innerText = titles[domain].text;
-        titleEl.style.color = titles[domain].color;
-        titleEl.style.opacity = 1;
-      } else {
-        titleEl.style.opacity = 0;
+    // Particle Animation Helper
+    function spawnParticles(color) {
+      for (let i = 0; i < 6; i++) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          vx: (Math.random() - 0.5) * 4,
+          vy: (Math.random() - 0.5) * 4,
+          size: Math.random() * 6 + 2,
+          alpha: 1,
+          color
+        });
       }
     }
 
-    function spawnDomainEffects(domain, cx, cy) {
-      if (domain === "GOJO") {
-        for (let i = 0; i < 6; i++) {
-          const angle = Math.random() * Math.PI * 2;
-          const speed = Math.random() * 8 + 2;
-          particles.push({
-            x: cx, y: cy,
-            vx: Math.cos(angle) * speed,
-            vy: Math.sin(angle) * speed,
-            size: Math.random() * 4 + 1,
-            color: Math.random() > 0.3 ? "#00f0ff" : "#ffffff",
-            decay: 0.96
-          });
-        }
-      } else if (domain === "SUKUNA") {
-        if (Math.random() < 0.45) {
-          slashes.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height,
-            angle: (Math.random() - 0.5) * Math.PI,
-            length: Math.random() * 350 + 150,
-            alpha: 1
-          });
-        }
-      } else if (domain === "MAHITO") {
-        for (let i = 0; i < 5; i++) {
-          particles.push({
-            x: Math.random() * canvas.width,
-            y: canvas.height + 10,
-            vx: (Math.random() - 0.5) * 4,
-            vy: -Math.random() * 7 - 3,
-            size: Math.random() * 14 + 4,
-            color: Math.random() > 0.5 ? "#9d00ff" : "#3b0066",
-            decay: 0.97
-          });
-        }
-      } else if (domain === "YUTA") {
-        for (let i = 0; i < 6; i++) {
-          particles.push({
-            x: cx + (Math.random() - 0.5) * 200,
-            y: cy + (Math.random() - 0.5) * 200,
-            vx: (Math.random() - 0.5) * 3,
-            vy: -Math.random() * 5 - 1,
-            size: Math.random() * 5 + 2,
-            color: Math.random() > 0.4 ? "#ff66c4" : "#e0f7ff",
-            decay: 0.95
-          });
-        }
-      }
-    }
-
-    function renderEffects() {
+    function drawParticles() {
       for (let i = particles.length - 1; i >= 0; i--) {
-        let p = particles[i];
+        const p = particles[i];
         p.x += p.vx;
         p.y += p.vy;
-        p.size *= p.decay;
-
+        p.alpha -= 0.02;
+        if (p.alpha <= 0) {
+          particles.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.alpha;
         ctx.fillStyle = p.color;
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
         ctx.fill();
-
-        if (p.size < 0.4) particles.splice(i, 1);
       }
-
-      for (let i = slashes.length - 1; i >= 0; i--) {
-        let s = slashes[i];
-        s.alpha -= 0.06;
-
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.angle);
-        ctx.strokeStyle = `rgba(255, 20, 20, ${s.alpha})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(-s.length / 2, 0);
-        ctx.lineTo(s.length / 2, 0);
-        ctx.stroke();
-        ctx.restore();
-
-        if (s.alpha <= 0) slashes.splice(i, 1);
-      }
+      ctx.globalAlpha = 1;
     }
 
-    setup();
+    // Main Render Loop
+    async function predict() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (video.currentTime !== lastVideoTime) {
+        lastVideoTime = video.currentTime;
+        const results = handLandmarker.detectForVideo(video, performance.now());
+
+        const domain = detectDomain(results.landmarks);
+
+        if (domain) {
+          banner.innerText = domain.name;
+          banner.style.color = domain.color;
+          ctx.fillStyle = domain.color + "33"; // Tint screen
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          spawnParticles(domain.color);
+        } else {
+          banner.innerText = "";
+        }
+
+        // Draw hand skeleton dots
+        for (const landmarks of results.landmarks) {
+          ctx.fillStyle = "#ffffff";
+          for (const pt of landmarks) {
+            ctx.beginPath();
+            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      drawParticles();
+      requestAnimationFrame(predict);
+    }
+
+    init();
   </script>
 </body>
 </html>
