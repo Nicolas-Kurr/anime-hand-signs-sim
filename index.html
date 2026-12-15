@@ -14,6 +14,7 @@
       flex-direction: column;
       align-items: center;
       overflow: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
     }
     #container {
       position: relative;
@@ -40,14 +41,13 @@
     }
     #status {
       font-weight: bold;
-      color: #00f0ff;
       margin-bottom: 8px;
     }
     .signs {
       display: flex;
       gap: 16px;
       font-size: 0.9rem;
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(0, 0, 0, 0.35);
       padding: 10px 18px;
       border-radius: 8px;
     }
@@ -60,7 +60,6 @@
       font-weight: 900;
       letter-spacing: 3px;
       text-transform: uppercase;
-      text-shadow: 0 0 15px #000;
       pointer-events: none;
     }
   </style>
@@ -97,12 +96,9 @@
 
     let handLandmarker;
     let lastVideoTime = -1;
-    let particles = [];
 
-    // Helper: Distance between two 3D landmarks
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    // Initialize MediaPipe HandLandmarker
     async function init() {
       try {
         const vision = await FilesetResolver.forVisionTasks(
@@ -115,7 +111,7 @@
             delegate: "GPU"
           },
           runningMode: "VIDEO",
-          numHands: 2 // Required for 2-hand domains
+          numHands: 2
         });
 
         statusText.innerText = "Status: Starting Camera...";
@@ -127,19 +123,24 @@
     }
 
     async function startCamera() {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-      video.srcObject = stream;
-      video.addEventListener("loadeddata", () => {
-        statusText.innerText = "Status: Ready! Make a hand sign.";
-        predict();
-      });
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480 }
+        });
+        video.srcObject = stream;
+        video.addEventListener("loadeddata", () => {
+          statusText.innerText = "Status: Ready! Make a hand sign.";
+          predict();
+        });
+      } catch (err) {
+        statusText.innerText = "Camera Error: " + err.message;
+      }
     }
 
-    // Gesture Detection Logic
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
-      // 1-Hand Check: Gojo (Index & Middle extended and crossed/very close)
+      // Gojo -> Blue
       for (const h of hands) {
         const indexUp = h[8].y < h[6].y;
         const middleUp = h[12].y < h[10].y;
@@ -148,98 +149,68 @@
         const tipsClose = dist(h[8], h[12]) < 0.04;
 
         if (indexUp && middleUp && ringDown && pinkyDown && tipsClose) {
-          return { name: "INFINITE VOID", color: "#38bdf8" };
+          return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
         }
       }
 
-      // 2-Hand Checks
       if (hands.length === 2) {
         const [h1, h2] = hands;
         const wristsClose = dist(h1[0], h2[0]) < 0.25;
         const indexTipsClose = dist(h1[8], h2[8]) < 0.08;
         const middleTipsClose = dist(h1[12], h2[12]) < 0.08;
-        const ringTipsClose = dist(h1[16], h2[16]) < 0.08;
         const pinkyTipsClose = dist(h1[20], h2[20]) < 0.08;
+        const ringTipsClose = dist(h1[16], h2[16]) < 0.08;
 
-        // Sukuna: Prayer hands (all fingertips and wrists pressed together)
+        // Sukuna -> Red
         if (wristsClose && indexTipsClose && middleTipsClose && pinkyTipsClose) {
-          return { name: "MALEVOLENT SHRINE", color: "#ef4444" };
+          return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
         }
 
-        // Yuta: Ring/pinky touching, index fingers pointing up
+        // Yuta -> Purple
         const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
         if (bothIndexUp && ringTipsClose && pinkyTipsClose && !indexTipsClose) {
-          return { name: "AUTHENTIC MUTUAL LOVE", color: "#f472b6" };
+          return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
         }
 
-        // Mahito: Hands clasped close together, both thumbs pointing up
+        // Mahito -> White
         const thumbsUp = h1[4].y < h1[2].y && h2[4].y < h2[2].y;
         const palmsClose = dist(h1[9], h2[9]) < 0.15;
         if (palmsClose && thumbsUp && !indexTipsClose) {
-          return { name: "SELF-EMBODIMENT OF PERFECTION", color: "#a855f7" };
+          return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
         }
       }
 
       return null;
     }
 
-    // Particle Animation Helper
-    function spawnParticles(color) {
-      for (let i = 0; i < 6; i++) {
-        particles.push({
-          x: Math.random() * canvas.width,
-          y: Math.random() * canvas.height,
-          vx: (Math.random() - 0.5) * 4,
-          vy: (Math.random() - 0.5) * 4,
-          size: Math.random() * 6 + 2,
-          alpha: 1,
-          color
-        });
-      }
-    }
-
-    function drawParticles() {
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha -= 0.02;
-        if (p.alpha <= 0) {
-          particles.splice(i, 1);
-          continue;
-        }
-        ctx.globalAlpha = p.alpha;
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    // Main Render Loop
     async function predict() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
         const results = handLandmarker.detectForVideo(video, performance.now());
-
         const domain = detectDomain(results.landmarks);
 
         if (domain) {
+          // Change full screen background & text color
+          document.body.style.backgroundColor = domain.bg;
+          document.body.style.color = domain.text;
           banner.innerText = domain.name;
-          banner.style.color = domain.color;
-          ctx.fillStyle = domain.color + "33"; // Tint screen
+          banner.style.color = domain.text;
+
+          // Tint the webcam box as well
+          ctx.fillStyle = domain.bg + "66";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
-          spawnParticles(domain.color);
         } else {
+          // Reset back to dark background
+          document.body.style.backgroundColor = "#0a0a0c";
+          document.body.style.color = "#ffffff";
           banner.innerText = "";
         }
 
-        // Draw hand skeleton dots
+        // Draw hand tracking dots
         for (const landmarks of results.landmarks) {
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = domain ? domain.text : "#00f0ff";
           for (const pt of landmarks) {
             ctx.beginPath();
             ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
@@ -248,7 +219,6 @@
         }
       }
 
-      drawParticles();
       requestAnimationFrame(predict);
     }
 
