@@ -25,6 +25,9 @@
       overflow: hidden;
       border: 2px solid #333;
       box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     video, canvas {
       position: absolute;
@@ -43,6 +46,27 @@
       font-weight: bold;
       color: #00f0ff;
       margin-bottom: 8px;
+    }
+    #start-btn {
+      z-index: 20;
+      padding: 14px 28px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      background: #00f0ff;
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      box-shadow: 0 0 15px rgba(0, 240, 255, 0.5);
+    }
+    #start-btn:hover {
+      background: #38bdf8;
+    }
+    #start-btn:disabled {
+      background: #555;
+      color: #aaa;
+      cursor: not-allowed;
+      box-shadow: none;
     }
     .signs {
       display: flex;
@@ -68,7 +92,7 @@
 <body>
   <div id="ui">
     <h2>JJK Domain Expansion</h2>
-    <div id="status">Status: Loading AI Model...</div>
+    <div id="status">Status: Click "Start Camera" to begin</div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
       <div>🙏 <b>Sukuna:</b> Palms & fingers together</div>
@@ -78,65 +102,65 @@
   </div>
 
   <div id="container">
+    <button id="start-btn">Start Camera & Load AI</button>
     <video id="webcam" autoplay playsinline></video>
     <canvas id="output_canvas" width="640" height="480"></canvas>
     <div id="domain-banner"></div>
   </div>
 
   <script type="module">
-    import {
-      HandLandmarker,
-      FilesetResolver
-    } from "https://jsdelivr.net";
+    const CDN_BASE = "https://jsdelivr.net";
+    const MODEL_URL = "https://googleapis.com";
 
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("output_canvas");
     const ctx = canvas.getContext("2d");
     const statusText = document.getElementById("status");
     const banner = document.getElementById("domain-banner");
+    const startBtn = document.getElementById("start-btn");
 
     let handLandmarker;
     let lastVideoTime = -1;
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-    async function init() {
+    startBtn.addEventListener("click", async () => {
+      startBtn.disabled = true;
+      statusText.innerText = "Status: Requesting camera permission...";
+
       try {
-        const vision = await FilesetResolver.forVisionTasks(
-          "https://jsdelivr.net"
-        );
+        // 1. Ask for camera permission first on button click
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { width: 640, height: 480 }
+        });
+        video.srcObject = stream;
+        await new Promise((resolve) => (video.onloadedmetadata = resolve));
+        video.play();
+
+        // 2. Load MediaPipe AI Model
+        statusText.innerText = "Status: Loading AI Model...";
+        const visionModule = await import(`${CDN_BASE}/vision_bundle.mjs`);
+        const { HandLandmarker, FilesetResolver } = visionModule;
+
+        const vision = await FilesetResolver.forVisionTasks(`${CDN_BASE}/wasm`);
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath:
-              "https://googleapis.com",
+            modelAssetPath: MODEL_URL,
             delegate: "GPU"
           },
           runningMode: "VIDEO",
           numHands: 2
         });
 
-        statusText.innerText = "Status: Starting Camera...";
-        startCamera();
+        startBtn.style.display = "none";
+        statusText.innerText = "Status: Ready! Make a hand sign.";
+        predict();
       } catch (err) {
-        statusText.innerText = "Error loading model: " + err.message;
+        startBtn.disabled = false;
+        statusText.innerText = "Error: " + err.message;
         console.error(err);
       }
-    }
-
-    async function startCamera() {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480 }
-        });
-        video.srcObject = stream;
-        video.addEventListener("loadeddata", () => {
-          statusText.innerText = "Status: Ready! Make a hand sign.";
-          predict();
-        });
-      } catch (err) {
-        statusText.innerText = "Camera Error: " + err.message;
-      }
-    }
+    });
 
     function detectDomain(hands) {
       if (hands.length === 0) return null;
@@ -218,8 +242,6 @@
 
       requestAnimationFrame(predict);
     }
-
-    init();
   </script>
 </body>
 </html>
