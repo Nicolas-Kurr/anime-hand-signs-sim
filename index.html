@@ -14,7 +14,6 @@
       flex-direction: column;
       align-items: center;
       overflow: hidden;
-      transition: background-color 0.15s ease, color 0.15s ease;
     }
     #container {
       position: relative;
@@ -181,7 +180,7 @@
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
-      // 1. Gojo -> Blue (Index & middle up and crossed/tightly together)
+      // 1. Gojo -> Blue
       for (const h of hands) {
         const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
         if (twoFingersOnly && dist(h[8], h[12]) < 0.04) {
@@ -232,7 +231,7 @@
         }
       }
 
-      // 8. Secret Custom: Goal of the Gods -> Rainbow (1-hand Peace Sign)
+      // 8. Secret Custom: Goal of the Gods -> Fast Rainbow
       for (const h of hands) {
         const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
         if (twoFingersOnly && dist(h[8], h[12]) > 0.05) {
@@ -256,7 +255,7 @@
           let tintColor = domain.bg + "66";
 
           if (domain.rainbow) {
-            rainbowHue = (rainbowHue + 5) % 360;
+            rainbowHue = (rainbowHue + 25) % 360;
             activeBg = `hsl(${rainbowHue}, 95%, 50%)`;
             tintColor = `hsla(${rainbowHue}, 95%, 50%, 0.4)`;
           }
