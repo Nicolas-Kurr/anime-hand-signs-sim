@@ -91,12 +91,12 @@
     <div id="status">Status: Click "Start Camera" to begin</div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>🙏 <b>Sukuna:</b> All fingertips pressed together</div>
-      <div>👐 <b>Mahito:</b> Clasp hands (fingers curled), thumbs up</div>
+      <div>🙏 <b>Sukuna:</b> Prayer hands (all fingertips touch)</div>
       <div>💍 <b>Yuta:</b> Index fingers up & apart, ring/pinky touch</div>
       <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
       <div>🌋 <b>Jogo:</b> 1 index pointing up + 1 fist</div>
       <div>👊 <b>Yuji:</b> Both palms open, thumbs touching</div>
+      <div>👐 <b>Mahito:</b> Double thumbs-up fists together</div>
     </div>
   </div>
 
@@ -207,27 +207,26 @@
         const palmsDist = dist(h1[9], h2[9]);
 
         const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
-        const bothIndexCurled = h1[8].y > h1[6].y && h2[8].y > h2[6].y;
-        const bothThumbsUp = h1[4].y < h1[2].y && h2[4].y < h2[2].y;
 
-        // 4. Sukuna -> Red (All 4 fingertips pressed tightly together)
-        if (indexTipsDist < 0.06 && middleTipsDist < 0.06 && ringTipsDist < 0.07 && pinkyTipsDist < 0.07) {
+        // 4. Sukuna -> Red (All 4 fingertips pressed together)
+        if (indexTipsDist < 0.07 && middleTipsDist < 0.07 && ringTipsDist < 0.08 && pinkyTipsDist < 0.08) {
           return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
         }
 
-        // 5. Yuta -> Purple (Both index fingers pointing UP and separated, ring & pinky touching)
-        if (bothIndexUp && indexTipsDist > 0.08 && ringTipsDist < 0.08 && pinkyTipsDist < 0.08) {
+        // 5. Yuta -> Purple (Both index fingers pointing UP & apart, ring & pinky touching)
+        if (bothIndexUp && indexTipsDist > 0.07 && ringTipsDist < 0.09 && pinkyTipsDist < 0.09) {
           return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
         }
 
-        // 6. Mahito -> White (Palms clasped close, index fingers CURLED down, both thumbs pointing UP)
-        if (palmsDist < 0.14 && bothIndexCurled && bothThumbsUp) {
-          return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
-        }
-
-        // 7. Yuji -> Gold (Both hands open, thumbs touching, index fingers apart)
+        // 6. Yuji -> Gold (Both hands open, thumbs touching, index fingers apart)
         if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsDist < 0.08 && indexTipsDist > 0.08) {
           return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
+        }
+
+        // 7. Mahito -> White (Checked LAST: BOTH hands must be closed fists with thumbs clearly sticking UP)
+        const strictThumbsUp = h1[4].y < h1[5].y - 0.04 && h2[4].y < h2[5].y - 0.04;
+        if (isFist(h1) && isFist(h2) && strictThumbsUp && palmsDist < 0.14) {
+          return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
         }
       }
 
