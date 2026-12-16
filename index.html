@@ -22,8 +22,8 @@
     <div id="status">Status: Click "Start Camera" to begin</div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>⛩️ <b>Sukuna:</b> Middle & ring fingers up together, index/pinky curled</div>
-      <div>🐺 <b>Megumi:</b> Shadow puppet (thumbs crossed, index fingers up)</div>
+      <div>⛩️ <b>Sukuna:</b> Press middle & ring fingertips together</div>
+      <div>🐺 <b>Megumi:</b> 2-hand wolf shadow (thumbs crossed, index fingers up, middle/ring curled)</div>
       <div>💍 <b>Yuta:</b> Index fingers up & apart, ring/pinky touch</div>
       <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
       <div>🌋 <b>Jogo:</b> 1 index pointing up + 1 fist</div>
@@ -66,31 +66,51 @@
     const isOpenHand = (h) => dist(h[4], h[8]) > 0.07 && h[8].y < h[6].y && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
     const isPointingUp = (h) => h[8].y < h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
     const isFist = (h) => h[8].y > h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
-    const isEnmatenHand = (h) => h[12].y < h[10].y && h[16].y < h[14].y && h[8].y > h[6].y && h[20].y > h[18].y;
 
     function detectDomain(hands) {
       if (!hands.length) return null;
+
+      // 1. Gojo -> Blue (1 hand: index & middle up and crossed/tightly together)
       for (const h of hands) {
         if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) < 0.04)
           return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
       }
+
       if (hands.length === 2) {
         const [h1, h2] = hands;
         const mDist = dist(h1[12], h2[12]), rDist = dist(h1[16], h2[16]), iDist = dist(h1[8], h2[8]), pDist = dist(h1[20], h2[20]), tDist = dist(h1[4], h2[4]);
         const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
-        const otherDown = h1[16].y > h1[14].y && h2[16].y > h2[14].y && h1[20].y > h1[18].y && h2[20].y > h2[18].y;
-        if (isEnmatenHand(h1) && isEnmatenHand(h2) && mDist < 0.08 && rDist < 0.08) return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
+
+        // 2. Sukuna -> Red (Middle & ring fingertips pressed together, index fingers apart)
+        const midRingUp = h1[12].y < h1[10].y && h2[12].y < h2[10].y && h1[16].y < h1[14].y && h2[16].y < h2[14].y;
+        if (midRingUp && mDist < 0.10 && rDist < 0.10 && iDist > 0.06) return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
+
+        // 3. Jogo -> Orange (1 index pointing up + 1 closed fist)
         if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
+
+        // 4. Hakari -> Neon Green (1 OK sign + 1 open flat hand)
         if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
-        if (bothIndexUp && tDist < 0.07 && iDist < 0.14 && otherDown) return { name: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff" };
+
+        // 5. Megumi -> Pitch Black (Accurate 2-hand wolf shadow mudra: thumbs crossed/touching, both index fingers up as ears, middle/ring curled down)
+        const midRingDown = h1[12].y > h1[10].y && h2[12].y > h2[10].y && h1[16].y > h1[14].y && h2[16].y > h2[14].y;
+        if (bothIndexUp && tDist < 0.09 && midRingDown && iDist < 0.18) return { name: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff" };
+
+        // 6. Yuta -> Purple (Index fingers up & apart, ring & pinky touching)
         if (bothIndexUp && iDist > 0.07 && rDist < 0.09 && pDist < 0.09) return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
+
+        // 7. Yuji -> Gold (Both palms open, thumbs touching)
         if (isOpenHand(h1) && isOpenHand(h2) && tDist < 0.08 && iDist > 0.08) return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
+
+        // 8. Mahito -> White (Double thumbs-up fists together)
         if (isFist(h1) && isFist(h2) && h1[4].y < h1[5].y - 0.04 && h2[4].y < h2[5].y - 0.04 && dist(h1[9], h2[9]) < 0.14) return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
       }
+
+      // 9. Secret Custom: Goal of the Gods -> Fast Rainbow (1-hand Peace Sign)
       for (const h of hands) {
         if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) > 0.05)
           return { name: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
       }
+
       return null;
     }
 
