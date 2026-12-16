@@ -91,9 +91,9 @@
     <div id="status">Status: Click "Start Camera" to begin</div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>🙏 <b>Sukuna:</b> Palms & fingers together</div>
-      <div>👐 <b>Mahito:</b> Clasp hands, thumbs up</div>
-      <div>💍 <b>Yuta:</b> Ring/pinky touch, index up</div>
+      <div>🙏 <b>Sukuna:</b> All fingertips pressed together</div>
+      <div>👐 <b>Mahito:</b> Clasp hands (fingers curled), thumbs up</div>
+      <div>💍 <b>Yuta:</b> Index fingers up & apart, ring/pinky touch</div>
       <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
       <div>🌋 <b>Jogo:</b> 1 index pointing up + 1 fist</div>
       <div>👊 <b>Yuji:</b> Both palms open, thumbs touching</div>
@@ -179,6 +179,7 @@
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
+      // 1. Gojo -> Blue (1 hand: index & middle up and crossed/close, ring & pinky down)
       for (const h of hands) {
         if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) < 0.04) {
           return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
@@ -188,35 +189,45 @@
       if (hands.length === 2) {
         const [h1, h2] = hands;
 
+        // 2. Jogo -> Orange (1 index pointing up + 1 closed fist)
         if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) {
           return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
         }
 
+        // 3. Hakari -> Neon Green (1 OK sign + 1 open flat hand)
         if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) {
           return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
         }
 
-        const wristsClose = dist(h1[0], h2[0]) < 0.25;
-        const indexTipsClose = dist(h1[8], h2[8]) < 0.08;
-        const middleTipsClose = dist(h1[12], h2[12]) < 0.08;
-        const pinkyTipsClose = dist(h1[20], h2[20]) < 0.08;
-        const ringTipsClose = dist(h1[16], h2[16]) < 0.08;
-        const thumbTipsClose = dist(h1[4], h2[4]) < 0.08;
+        const indexTipsDist = dist(h1[8], h2[8]);
+        const middleTipsDist = dist(h1[12], h2[12]);
+        const ringTipsDist = dist(h1[16], h2[16]);
+        const pinkyTipsDist = dist(h1[20], h2[20]);
+        const thumbTipsDist = dist(h1[4], h2[4]);
+        const palmsDist = dist(h1[9], h2[9]);
 
-        if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsClose && !indexTipsClose) {
-          return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
-        }
+        const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
+        const bothIndexCurled = h1[8].y > h1[6].y && h2[8].y > h2[6].y;
+        const bothThumbsUp = h1[4].y < h1[2].y && h2[4].y < h2[2].y;
 
-        if (wristsClose && indexTipsClose && middleTipsClose && pinkyTipsClose) {
+        // 4. Sukuna -> Red (All 4 fingertips pressed tightly together)
+        if (indexTipsDist < 0.06 && middleTipsDist < 0.06 && ringTipsDist < 0.07 && pinkyTipsDist < 0.07) {
           return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
         }
 
-        if (h1[8].y < h1[6].y && h2[8].y < h2[6].y && ringTipsClose && pinkyTipsClose && !indexTipsClose) {
+        // 5. Yuta -> Purple (Both index fingers pointing UP and separated, ring & pinky touching)
+        if (bothIndexUp && indexTipsDist > 0.08 && ringTipsDist < 0.08 && pinkyTipsDist < 0.08) {
           return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
         }
 
-        if (dist(h1[9], h2[9]) < 0.15 && h1[4].y < h1[2].y && h2[4].y < h2[2].y && !indexTipsClose) {
+        // 6. Mahito -> White (Palms clasped close, index fingers CURLED down, both thumbs pointing UP)
+        if (palmsDist < 0.14 && bothIndexCurled && bothThumbsUp) {
           return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
+        }
+
+        // 7. Yuji -> Gold (Both hands open, thumbs touching, index fingers apart)
+        if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsDist < 0.08 && indexTipsDist > 0.08) {
+          return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
         }
       }
 
