@@ -14,7 +14,7 @@
       flex-direction: column;
       align-items: center;
       overflow: hidden;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      transition: background-color 0.15s ease, color 0.15s ease;
     }
     #container {
       position: relative;
@@ -82,6 +82,7 @@
       letter-spacing: 3px;
       text-transform: uppercase;
       pointer-events: none;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
     }
   </style>
 </head>
@@ -121,6 +122,7 @@
 
     let handLandmarker;
     let lastVideoTime = -1;
+    let rainbowHue = 0;
 
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -179,9 +181,10 @@
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
-      // 1. Gojo -> Blue (1 hand: index & middle up and crossed/close, ring & pinky down)
+      // 1. Gojo -> Blue (Index & middle up and crossed/tightly together)
       for (const h of hands) {
-        if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) < 0.04) {
+        const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
+        if (twoFingersOnly && dist(h[8], h[12]) < 0.04) {
           return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
         }
       }
@@ -189,12 +192,12 @@
       if (hands.length === 2) {
         const [h1, h2] = hands;
 
-        // 2. Jogo -> Orange (1 index pointing up + 1 closed fist)
+        // 2. Jogo -> Orange
         if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) {
           return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
         }
 
-        // 3. Hakari -> Neon Green (1 OK sign + 1 open flat hand)
+        // 3. Hakari -> Neon Green
         if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) {
           return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
         }
@@ -205,28 +208,35 @@
         const pinkyTipsDist = dist(h1[20], h2[20]);
         const thumbTipsDist = dist(h1[4], h2[4]);
         const palmsDist = dist(h1[9], h2[9]);
-
         const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
 
-        // 4. Sukuna -> Red (All 4 fingertips pressed together)
+        // 4. Sukuna -> Red
         if (indexTipsDist < 0.07 && middleTipsDist < 0.07 && ringTipsDist < 0.08 && pinkyTipsDist < 0.08) {
           return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
         }
 
-        // 5. Yuta -> Purple (Both index fingers pointing UP & apart, ring & pinky touching)
+        // 5. Yuta -> Purple
         if (bothIndexUp && indexTipsDist > 0.07 && ringTipsDist < 0.09 && pinkyTipsDist < 0.09) {
           return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
         }
 
-        // 6. Yuji -> Gold (Both hands open, thumbs touching, index fingers apart)
+        // 6. Yuji -> Gold
         if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsDist < 0.08 && indexTipsDist > 0.08) {
           return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
         }
 
-        // 7. Mahito -> White (Checked LAST: BOTH hands must be closed fists with thumbs clearly sticking UP)
+        // 7. Mahito -> White
         const strictThumbsUp = h1[4].y < h1[5].y - 0.04 && h2[4].y < h2[5].y - 0.04;
         if (isFist(h1) && isFist(h2) && strictThumbsUp && palmsDist < 0.14) {
           return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
+        }
+      }
+
+      // 8. Secret Custom: Goal of the Gods -> Rainbow (1-hand Peace Sign)
+      for (const h of hands) {
+        const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
+        if (twoFingersOnly && dist(h[8], h[12]) > 0.05) {
+          return { name: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
         }
       }
 
@@ -242,11 +252,20 @@
         const domain = detectDomain(results.landmarks);
 
         if (domain) {
-          document.body.style.backgroundColor = domain.bg;
+          let activeBg = domain.bg;
+          let tintColor = domain.bg + "66";
+
+          if (domain.rainbow) {
+            rainbowHue = (rainbowHue + 5) % 360;
+            activeBg = `hsl(${rainbowHue}, 95%, 50%)`;
+            tintColor = `hsla(${rainbowHue}, 95%, 50%, 0.4)`;
+          }
+
+          document.body.style.backgroundColor = activeBg;
           document.body.style.color = domain.text;
           banner.innerText = domain.name;
           banner.style.color = domain.text;
-          ctx.fillStyle = domain.bg + "66";
+          ctx.fillStyle = tintColor;
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         } else {
           document.body.style.backgroundColor = "#0a0a0c";
