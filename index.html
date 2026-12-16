@@ -99,8 +99,25 @@
   </div>
 
   <script type="module">
-    const CDN_BASE = "https://jsdelivr.net";
-    const MODEL_URL = "https://googleapis.com";
+    // Built with .join("/") so the full path never gets truncated
+    const CDN_BASE = [
+      "https:/",
+      "cdn.jsdelivr.net",
+      "npm",
+      "@mediapipe",
+      "tasks-vision@0.10.14"
+    ].join("/");
+
+    const MODEL_URL = [
+      "https:/",
+      "https://googleapis.com",
+      "mediapipe-models",
+      "hand_landmarker",
+      "hand_landmarker",
+      "float16",
+      "1",
+      "hand_landmarker.task"
+    ].join("/");
 
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("output_canvas");
