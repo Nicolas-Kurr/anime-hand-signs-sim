@@ -41,6 +41,7 @@
       text-align: center;
       z-index: 10;
       margin-top: 10px;
+      max-width: 900px;
     }
     #status {
       font-weight: bold;
@@ -60,10 +61,12 @@
     }
     .signs {
       display: flex;
-      gap: 16px;
-      font-size: 0.9rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      font-size: 0.85rem;
       background: rgba(0, 0, 0, 0.35);
-      padding: 10px 18px;
+      padding: 10px 16px;
       border-radius: 8px;
     }
     #domain-banner {
@@ -88,6 +91,7 @@
       <div>🙏 <b>Sukuna:</b> Palms & fingers together</div>
       <div>👐 <b>Mahito:</b> Clasp hands, thumbs up</div>
       <div>💍 <b>Yuta:</b> Ring/pinky touch, index up</div>
+      <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
     </div>
   </div>
 
@@ -172,10 +176,29 @@
       }
     });
 
+    // Helper: Check if a hand is making Hakari's OK circle (thumb + index touching, other 3 fingers extended)
+    function isOkSign(h) {
+      const thumbIndexTouch = dist(h[4], h[8]) < 0.05;
+      const middleUp = h[12].y < h[10].y;
+      const ringUp = h[16].y < h[14].y;
+      const pinkyUp = h[20].y < h[18].y;
+      return thumbIndexTouch && middleUp && ringUp && pinkyUp;
+    }
+
+    // Helper: Check if a hand is open/flat (all 4 fingers extended, thumb & index apart)
+    function isOpenHand(h) {
+      const thumbIndexApart = dist(h[4], h[8]) > 0.07;
+      const indexUp = h[8].y < h[6].y;
+      const middleUp = h[12].y < h[10].y;
+      const ringUp = h[16].y < h[14].y;
+      const pinkyUp = h[20].y < h[18].y;
+      return thumbIndexApart && indexUp && middleUp && ringUp && pinkyUp;
+    }
+
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
-      // Gojo -> Blue
+      // Gojo -> Blue (1 hand: index & middle crossed/close, ring & pinky down)
       for (const h of hands) {
         const indexUp = h[8].y < h[6].y;
         const middleUp = h[12].y < h[10].y;
@@ -190,6 +213,12 @@
 
       if (hands.length === 2) {
         const [h1, h2] = hands;
+
+        // Hakari -> Neon Green (1 hand making OK sign + 1 hand open/flat)
+        if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) {
+          return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
+        }
+
         const wristsClose = dist(h1[0], h2[0]) < 0.25;
         const indexTipsClose = dist(h1[8], h2[8]) < 0.08;
         const middleTipsClose = dist(h1[12], h2[12]) < 0.08;
