@@ -5,84 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>JJK Domain Expansion</title>
   <style>
-    body {
-      margin: 0;
-      background: #0a0a0c;
-      color: #fff;
-      font-family: system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      overflow: hidden;
-    }
-    #container {
-      position: relative;
-      width: 640px;
-      height: 480px;
-      margin-top: 12px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 2px solid #333;
-      box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    video, canvas {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      transform: scaleX(-1);
-    }
-    #ui {
-      text-align: center;
-      z-index: 10;
-      margin-top: 8px;
-      max-width: 960px;
-    }
-    h2 {
-      margin: 4px 0;
-    }
-    #status {
-      font-weight: bold;
-      color: #00f0ff;
-      margin-bottom: 6px;
-    }
-    #start-btn {
-      z-index: 20;
-      padding: 14px 28px;
-      font-size: 1.1rem;
-      font-weight: bold;
-      background: #00f0ff;
-      color: #000;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-    .signs {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-      font-size: 0.82rem;
-      background: rgba(0, 0, 0, 0.35);
-      padding: 8px 14px;
-      border-radius: 8px;
-    }
-    #domain-banner {
-      position: absolute;
-      bottom: 20px;
-      width: 100%;
-      text-align: center;
-      font-size: 1.9rem;
-      font-weight: 900;
-      letter-spacing: 3px;
-      text-transform: uppercase;
-      pointer-events: none;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
-    }
+    body { margin: 0; background: #0a0a0c; color: #fff; font-family: system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+    #container { position: relative; width: 640px; height: 480px; margin-top: 12px; border-radius: 12px; overflow: hidden; border: 2px solid #333; box-shadow: 0 0 30px rgba(0,0,0,0.8); display: flex; align-items: center; justify-content: center; }
+    video, canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transform: scaleX(-1); }
+    #ui { text-align: center; z-index: 10; margin-top: 8px; max-width: 980px; }
+    h2 { margin: 4px 0; }
+    #status { font-weight: bold; color: #00f0ff; margin-bottom: 6px; }
+    #start-btn { z-index: 20; padding: 14px 28px; font-size: 1.1rem; font-weight: bold; background: #00f0ff; color: #000; border: none; border-radius: 8px; cursor: pointer; }
+    .signs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; font-size: 0.8rem; background: rgba(255,255,255,0.08); padding: 8px 14px; border-radius: 8px; }
+    #domain-banner { position: absolute; bottom: 20px; width: 100%; text-align: center; font-size: 1.9rem; font-weight: 900; letter-spacing: 3px; text-transform: uppercase; pointer-events: none; text-shadow: 0 2px 10px rgba(0,0,0,0.5); }
   </style>
 </head>
 <body>
@@ -91,7 +22,8 @@
     <div id="status">Status: Click "Start Camera" to begin</div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>🙏 <b>Sukuna:</b> Prayer hands (all fingertips touch)</div>
+      <div>⛩️ <b>Sukuna:</b> Middle & ring fingers up together, index/pinky curled</div>
+      <div>🐺 <b>Megumi:</b> Shadow puppet (thumbs crossed, index fingers up)</div>
       <div>💍 <b>Yuta:</b> Index fingers up & apart, ring/pinky touch</div>
       <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
       <div>🌋 <b>Jogo:</b> 1 index pointing up + 1 fist</div>
@@ -99,189 +31,89 @@
       <div>👐 <b>Mahito:</b> Double thumbs-up fists together</div>
     </div>
   </div>
-
   <div id="container">
     <button id="start-btn">Start Camera & Load AI</button>
     <video id="webcam" autoplay playsinline></video>
     <canvas id="output_canvas" width="640" height="480"></canvas>
     <div id="domain-banner"></div>
   </div>
-
   <script type="module">
     const CDN_BASE = ["https:/", "cdn.jsdelivr.net", "npm", "@mediapipe", "tasks-vision@0.10.14"].join("/");
-    const MODEL_HOST = ["storage", "googleapis", "com"].join(".");
-    const MODEL_URL = ["https:/", MODEL_HOST, "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "1", "hand_landmarker.task"].join("/");
-
-    const video = document.getElementById("webcam");
-    const canvas = document.getElementById("output_canvas");
-    const ctx = canvas.getContext("2d");
-    const statusText = document.getElementById("status");
-    const banner = document.getElementById("domain-banner");
-    const startBtn = document.getElementById("start-btn");
-
-    let handLandmarker;
-    let lastVideoTime = -1;
-    let rainbowHue = 0;
-
+    const MODEL_URL = ["https:/", ["storage", "googleapis", "com"].join("."), "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "1", "hand_landmarker.task"].join("/");
+    const video = document.getElementById("webcam"), canvas = document.getElementById("output_canvas"), ctx = canvas.getContext("2d");
+    const statusText = document.getElementById("status"), banner = document.getElementById("domain-banner"), startBtn = document.getElementById("start-btn");
+    let handLandmarker, lastVideoTime = -1, rainbowHue = 0;
     const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
     startBtn.addEventListener("click", async () => {
-      startBtn.disabled = true;
-      statusText.style.color = "#00f0ff";
-      statusText.innerText = "Status: 1/4 Requesting camera...";
-
+      startBtn.disabled = true; statusText.style.color = "#00f0ff"; statusText.innerText = "Status: 1/4 Requesting camera...";
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
-        video.srcObject = stream;
-        await new Promise((resolve) => (video.onloadedmetadata = resolve));
-        video.play();
-
+        video.srcObject = stream; await new Promise((r) => (video.onloadedmetadata = r)); video.play();
         statusText.innerText = "Status: 2/4 Downloading vision script...";
-        const visionModule = await import(`${CDN_BASE}/vision_bundle.mjs`);
-        const { HandLandmarker, FilesetResolver } = visionModule;
-
+        const { HandLandmarker, FilesetResolver } = await import(`${CDN_BASE}/vision_bundle.mjs`);
         statusText.innerText = "Status: 3/4 Loading WASM engine...";
         const vision = await FilesetResolver.forVisionTasks(`${CDN_BASE}/wasm`);
-
         statusText.innerText = "Status: 4/4 Downloading hand model...";
-        handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
-          runningMode: "VIDEO",
-          numHands: 2
-        });
-
-        startBtn.style.display = "none";
-        statusText.innerText = "Status: Ready! Make a hand sign.";
-        predict();
+        handLandmarker = await HandLandmarker.createFromOptions(vision, { baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" }, runningMode: "VIDEO", numHands: 2 });
+        startBtn.style.display = "none"; statusText.innerText = "Status: Ready! Make a hand sign."; predict();
       } catch (err) {
-        startBtn.disabled = false;
-        statusText.style.color = "#ff4444";
-        statusText.innerText = "Failed at [" + statusText.innerText + "] -> " + err.message;
-        console.error(err);
+        startBtn.disabled = false; statusText.style.color = "#ff4444"; statusText.innerText = "Failed at [" + statusText.innerText + "] -> " + err.message;
       }
     });
 
-    function isOkSign(h) {
-      return dist(h[4], h[8]) < 0.05 && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
-    }
-
-    function isOpenHand(h) {
-      return dist(h[4], h[8]) > 0.07 && h[8].y < h[6].y && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
-    }
-
-    function isPointingUp(h) {
-      return h[8].y < h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
-    }
-
-    function isFist(h) {
-      return h[8].y > h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
-    }
+    const isOkSign = (h) => dist(h[4], h[8]) < 0.05 && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
+    const isOpenHand = (h) => dist(h[4], h[8]) > 0.07 && h[8].y < h[6].y && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
+    const isPointingUp = (h) => h[8].y < h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
+    const isFist = (h) => h[8].y > h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
+    const isEnmatenHand = (h) => h[12].y < h[10].y && h[16].y < h[14].y && h[8].y > h[6].y && h[20].y > h[18].y;
 
     function detectDomain(hands) {
-      if (hands.length === 0) return null;
-
-      // 1. Gojo -> Blue
+      if (!hands.length) return null;
       for (const h of hands) {
-        const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
-        if (twoFingersOnly && dist(h[8], h[12]) < 0.04) {
+        if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) < 0.04)
           return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
-        }
       }
-
       if (hands.length === 2) {
         const [h1, h2] = hands;
-
-        // 2. Jogo -> Orange
-        if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) {
-          return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
-        }
-
-        // 3. Hakari -> Neon Green
-        if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) {
-          return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
-        }
-
-        const indexTipsDist = dist(h1[8], h2[8]);
-        const middleTipsDist = dist(h1[12], h2[12]);
-        const ringTipsDist = dist(h1[16], h2[16]);
-        const pinkyTipsDist = dist(h1[20], h2[20]);
-        const thumbTipsDist = dist(h1[4], h2[4]);
-        const palmsDist = dist(h1[9], h2[9]);
+        const mDist = dist(h1[12], h2[12]), rDist = dist(h1[16], h2[16]), iDist = dist(h1[8], h2[8]), pDist = dist(h1[20], h2[20]), tDist = dist(h1[4], h2[4]);
         const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
-
-        // 4. Sukuna -> Red
-        if (indexTipsDist < 0.07 && middleTipsDist < 0.07 && ringTipsDist < 0.08 && pinkyTipsDist < 0.08) {
-          return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
-        }
-
-        // 5. Yuta -> Purple
-        if (bothIndexUp && indexTipsDist > 0.07 && ringTipsDist < 0.09 && pinkyTipsDist < 0.09) {
-          return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
-        }
-
-        // 6. Yuji -> Gold
-        if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsDist < 0.08 && indexTipsDist > 0.08) {
-          return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
-        }
-
-        // 7. Mahito -> White
-        const strictThumbsUp = h1[4].y < h1[5].y - 0.04 && h2[4].y < h2[5].y - 0.04;
-        if (isFist(h1) && isFist(h2) && strictThumbsUp && palmsDist < 0.14) {
-          return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
-        }
+        const otherDown = h1[16].y > h1[14].y && h2[16].y > h2[14].y && h1[20].y > h1[18].y && h2[20].y > h2[18].y;
+        if (isEnmatenHand(h1) && isEnmatenHand(h2) && mDist < 0.08 && rDist < 0.08) return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
+        if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
+        if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
+        if (bothIndexUp && tDist < 0.07 && iDist < 0.14 && otherDown) return { name: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff" };
+        if (bothIndexUp && iDist > 0.07 && rDist < 0.09 && pDist < 0.09) return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
+        if (isOpenHand(h1) && isOpenHand(h2) && tDist < 0.08 && iDist > 0.08) return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
+        if (isFist(h1) && isFist(h2) && h1[4].y < h1[5].y - 0.04 && h2[4].y < h2[5].y - 0.04 && dist(h1[9], h2[9]) < 0.14) return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
       }
-
-      // 8. Secret Custom: Goal of the Gods -> Fast Rainbow
       for (const h of hands) {
-        const twoFingersOnly = h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
-        if (twoFingersOnly && dist(h[8], h[12]) > 0.05) {
+        if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) > 0.05)
           return { name: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
-        }
       }
-
       return null;
     }
 
     async function predict() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
         const results = handLandmarker.detectForVideo(video, performance.now());
         const domain = detectDomain(results.landmarks);
-
         if (domain) {
-          let activeBg = domain.bg;
-          let tintColor = domain.bg + "66";
-
-          if (domain.rainbow) {
-            rainbowHue = (rainbowHue + 25) % 360;
-            activeBg = `hsl(${rainbowHue}, 95%, 50%)`;
-            tintColor = `hsla(${rainbowHue}, 95%, 50%, 0.4)`;
-          }
-
-          document.body.style.backgroundColor = activeBg;
-          document.body.style.color = domain.text;
-          banner.innerText = domain.name;
-          banner.style.color = domain.text;
-          ctx.fillStyle = tintColor;
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          let activeBg = domain.bg, tint = domain.bg + "66";
+          if (domain.rainbow) { rainbowHue = (rainbowHue + 25) % 360; activeBg = `hsl(${rainbowHue}, 95%, 50%)`; tint = `hsla(${rainbowHue}, 95%, 50%, 0.4)`; }
+          document.body.style.backgroundColor = activeBg; document.body.style.color = domain.text;
+          banner.innerText = domain.name; banner.style.color = domain.text;
+          ctx.fillStyle = tint; ctx.fillRect(0, 0, canvas.width, canvas.height);
         } else {
-          document.body.style.backgroundColor = "#0a0a0c";
-          document.body.style.color = "#ffffff";
-          banner.innerText = "";
+          document.body.style.backgroundColor = "#0a0a0c"; document.body.style.color = "#ffffff"; banner.innerText = "";
         }
-
-        for (const landmarks of results.landmarks) {
+        for (const lm of results.landmarks) {
           ctx.fillStyle = domain ? domain.text : "#00f0ff";
-          for (const pt of landmarks) {
-            ctx.beginPath();
-            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          for (const pt of lm) { ctx.beginPath(); ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2); ctx.fill(); }
         }
       }
-
       requestAnimationFrame(predict);
     }
   </script>
