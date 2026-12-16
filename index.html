@@ -108,25 +108,9 @@
   </div>
 
   <script type="module">
-    const CDN_BASE = [
-      "https:/",
-      "cdn.jsdelivr.net",
-      "npm",
-      "@mediapipe",
-      "tasks-vision@0.10.14"
-    ].join("/");
-
+    const CDN_BASE = ["https:/", "cdn.jsdelivr.net", "npm", "@mediapipe", "tasks-vision@0.10.14"].join("/");
     const MODEL_HOST = ["storage", "googleapis", "com"].join(".");
-    const MODEL_URL = [
-      "https:/",
-      MODEL_HOST,
-      "mediapipe-models",
-      "hand_landmarker",
-      "hand_landmarker",
-      "float16",
-      "1",
-      "hand_landmarker.task"
-    ].join("/");
+    const MODEL_URL = ["https:/", MODEL_HOST, "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "1", "hand_landmarker.task"].join("/");
 
     const video = document.getElementById("webcam");
     const canvas = document.getElementById("output_canvas");
@@ -146,9 +130,7 @@
       statusText.innerText = "Status: 1/4 Requesting camera...";
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480 }
-        });
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
         video.srcObject = stream;
         await new Promise((resolve) => (video.onloadedmetadata = resolve));
         video.play();
@@ -162,10 +144,7 @@
 
         statusText.innerText = "Status: 4/4 Downloading hand model...";
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: MODEL_URL,
-            delegate: "CPU"
-          },
+          baseOptions: { modelAssetPath: MODEL_URL, delegate: "CPU" },
           runningMode: "VIDEO",
           numHands: 2
         });
@@ -181,53 +160,27 @@
       }
     });
 
-    // Hakari helpers
     function isOkSign(h) {
-      const thumbIndexTouch = dist(h[4], h[8]) < 0.05;
-      const middleUp = h[12].y < h[10].y;
-      const ringUp = h[16].y < h[14].y;
-      const pinkyUp = h[20].y < h[18].y;
-      return thumbIndexTouch && middleUp && ringUp && pinkyUp;
+      return dist(h[4], h[8]) < 0.05 && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
     }
 
     function isOpenHand(h) {
-      const thumbIndexApart = dist(h[4], h[8]) > 0.07;
-      const indexUp = h[8].y < h[6].y;
-      const middleUp = h[12].y < h[10].y;
-      const ringUp = h[16].y < h[14].y;
-      const pinkyUp = h[20].y < h[18].y;
-      return thumbIndexApart && indexUp && middleUp && ringUp && pinkyUp;
+      return dist(h[4], h[8]) > 0.07 && h[8].y < h[6].y && h[12].y < h[10].y && h[16].y < h[14].y && h[20].y < h[18].y;
     }
 
-    // Jogo helpers: 1 index pointing up + 1 closed fist
     function isPointingUp(h) {
-      const indexUp = h[8].y < h[6].y;
-      const middleDown = h[12].y > h[10].y;
-      const ringDown = h[16].y > h[14].y;
-      const pinkyDown = h[20].y > h[18].y;
-      return indexUp && middleDown && ringDown && pinkyDown;
+      return h[8].y < h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
     }
 
     function isFist(h) {
-      const indexDown = h[8].y > h[6].y;
-      const middleDown = h[12].y > h[10].y;
-      const ringDown = h[16].y > h[14].y;
-      const pinkyDown = h[20].y > h[18].y;
-      return indexDown && middleDown && ringDown && pinkyDown;
+      return h[8].y > h[6].y && h[12].y > h[10].y && h[16].y > h[14].y && h[20].y > h[18].y;
     }
 
     function detectDomain(hands) {
       if (hands.length === 0) return null;
 
-      // Gojo -> Blue (1 hand: index & middle crossed/close, ring & pinky down)
       for (const h of hands) {
-        const indexUp = h[8].y < h[6].y;
-        const middleUp = h[12].y < h[10].y;
-        const ringDown = h[16].y > h[14].y;
-        const pinkyDown = h[20].y > h[18].y;
-        const tipsClose = dist(h[8], h[12]) < 0.04;
-
-        if (indexUp && middleUp && ringDown && pinkyDown && tipsClose) {
+        if (h[8].y < h[6].y && h[12].y < h[10].y && h[16].y > h[14].y && h[20].y > h[18].y && dist(h[8], h[12]) < 0.04) {
           return { name: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
         }
       }
@@ -235,12 +188,10 @@
       if (hands.length === 2) {
         const [h1, h2] = hands;
 
-        // Jogo -> Orange (1 index pointing up + 1 closed fist)
         if ((isPointingUp(h1) && isFist(h2)) || (isPointingUp(h2) && isFist(h1))) {
           return { name: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000" };
         }
 
-        // Hakari -> Neon Green (1 OK sign + 1 open flat hand)
         if ((isOkSign(h1) && isOpenHand(h2)) || (isOkSign(h2) && isOpenHand(h1))) {
           return { name: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000" };
         }
@@ -252,26 +203,19 @@
         const ringTipsClose = dist(h1[16], h2[16]) < 0.08;
         const thumbTipsClose = dist(h1[4], h2[4]) < 0.08;
 
-        // Yuji -> Gold (both hands open, thumbs touching, fingertips apart)
         if (isOpenHand(h1) && isOpenHand(h2) && thumbTipsClose && !indexTipsClose) {
           return { name: "DOMAIN EXPANSION", bg: "#eab308", text: "#000000" };
         }
 
-        // Sukuna -> Red (prayer hands: wrists and all fingertips pressed together)
         if (wristsClose && indexTipsClose && middleTipsClose && pinkyTipsClose) {
           return { name: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff" };
         }
 
-        // Yuta -> Purple (ring/pinky touching, index fingers up)
-        const bothIndexUp = h1[8].y < h1[6].y && h2[8].y < h2[6].y;
-        if (bothIndexUp && ringTipsClose && pinkyTipsClose && !indexTipsClose) {
+        if (h1[8].y < h1[6].y && h2[8].y < h2[6].y && ringTipsClose && pinkyTipsClose && !indexTipsClose) {
           return { name: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff" };
         }
 
-        // Mahito -> White (hands clasped close, thumbs up)
-        const thumbsUp = h1[4].y < h1[2].y && h2[4].y < h2[2].y;
-        const palmsClose = dist(h1[9], h2[9]) < 0.15;
-        if (palmsClose && thumbsUp && !indexTipsClose) {
+        if (dist(h1[9], h2[9]) < 0.15 && h1[4].y < h1[2].y && h2[4].y < h2[2].y && !indexTipsClose) {
           return { name: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000" };
         }
       }
@@ -292,7 +236,6 @@
           document.body.style.color = domain.text;
           banner.innerText = domain.name;
           banner.style.color = domain.text;
-
           ctx.fillStyle = domain.bg + "66";
           ctx.fillRect(0, 0, canvas.width, canvas.height);
         } else {
@@ -302,3 +245,17 @@
         }
 
         for (const landmarks of results.landmarks) {
+          ctx.fillStyle = domain ? domain.text : "#00f0ff";
+          for (const pt of landmarks) {
+            ctx.beginPath();
+            ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+
+      requestAnimationFrame(predict);
+    }
+  </script>
+</body>
+</html>
