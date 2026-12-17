@@ -109,18 +109,14 @@
     const FREDDY_SVG=`<svg width="36" height="36" viewBox="0 0 64 64"><circle cx="14" cy="16" r="9" fill="#5c3317"/><circle cx="50" cy="16" r="9" fill="#5c3317"/><circle cx="14" cy="16" r="5" fill="#8b5a2b"/><circle cx="50" cy="16" r="5" fill="#8b5a2b"/><rect x="12" y="14" width="40" height="38" rx="14" fill="#6f3e1d"/><rect x="18" y="34" width="28" height="16" rx="8" fill="#a66e38"/><circle cx="24" cy="27" r="4" fill="#38bdf8"/><circle cx="40" cy="27" r="4" fill="#38bdf8"/><ellipse cx="32" cy="37" rx="5" ry="3" fill="#111"/><rect x="23" y="44" width="18" height="4" rx="1" fill="#fff"/><rect x="24" y="4" width="16" height="10" rx="2" fill="#18181b"/><rect x="19" y="12" width="26" height="3" fill="#18181b"/></svg>`;
     const renderFreddies=c=>{freddyBox.innerHTML=FREDDY_SVG.repeat(c);};
 
-    function playBiteSong(){
-      if(!audioCtx)return;
-      if(audioCtx.state==="suspended")audioCtx.resume();
-      const notes=[[659.25,0,.18],[659.25,.2,.18],[659.25,.4,.18],[587.33,.6,.18],[523.25,.8,.28],[587.33,1.15,.18],[659.25,1.35,.28],[493.88,1.7,.28],[523.25,2.05,.18],[587.33,2.25,.18],[659.25,2.45,.28],[587.33,2.8,.18],[523.25,3.0,.18],[493.88,3.2,.28],[440.00,3.55,.45]];
-      const t0=audioCtx.currentTime+.05;
-      for(const[freq,offset,dur]of notes){
-        const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
-        osc.type="square";osc.frequency.setValueAtTime(freq,t0+offset);
-        gain.gain.setValueAtTime(.08,t0+offset);
-        gain.gain.exponentialRampToValueAtTime(.001,t0+offset+dur);
-        osc.connect(gain);gain.connect(audioCtx.destination);
-        osc.start(t0+offset);osc.stop(t0+offset+dur);
+       const biteAudio = new Audio("bite.mp3");
+
+    function playBiteSong() {
+      biteAudio.currentTime = 0;
+      biteAudio.volume = 0.8;
+      biteAudio.play().catch(err => console.warn("Audio blocked:", err));
+    }
+
       }
     }
 
