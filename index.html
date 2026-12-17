@@ -36,16 +36,16 @@
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.innerText="Status: 1/4 Requesting camera...";
       try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:800},height:{ideal:600}}});video.srcObject=s;await new Promise(r=>video.onloadedmetadata=r);video.play();
+        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});video.srcObject=s;await new Promise(r=>video.onloadedmetadata=r);video.play();
         statusText.innerText="Status: 2/4 Downloading vision script...";const{HandLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
         statusText.innerText="Status: 3/4 Loading WASM engine...";const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        statusText.innerText="Status: 4/4 Downloading hand model...";hl=await HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.15,minHandPresenceConfidence:.15,minTrackingConfidence:.15});
+        statusText.innerText="Status: 4/4 Downloading hand model...";hl=await HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.08,minHandPresenceConfidence:.08,minTrackingConfidence:.08});
         startBtn.style.display="none";statusText.innerText="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.innerText="Failed: "+e.message;}
     });
     const isOk=h=>dist(h[4],h[8])<.065&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isOpen=h=>dist(h[4],h[8])>.06&&h[8].y<h[6].y&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isUp=h=>h[8].y<h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y,isFist=h=>h[8].y>h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y;
     function updateCombo(hs){
-      const now=performance.now();if(step>0&&now-stepT>4000)step=0;
+      const now=performance.now();if(step>0&&now-stepT>4500)step=0;
       if(hs.length===2){const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);if(step===0&&isFist(a)&&isFist(b)&&pD<.22){step=1;stepT=now;}else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}else if(step===2&&isUp(a)&&isUp(b)&&iD<.11){step=0;fireUntil=now+4000;}}
       comboBar.innerText=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram: Both Hands Open Together] → [3. Tiger]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger: Index Fingers Together]":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open Together] → [3. Tiger: Index Fingers Together]";
     }
@@ -57,7 +57,7 @@
     }
     async function predict(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      if(video.currentTime!==lastT){lastT=video.currentTime;const res=hl.detectForVideo(video,performance.now());statusText.innerText=`Status: Ready! Hands detected: ${res.landmarks.length}`;updateCombo(res.landmarks);const raw=detect(res.landmarks),rn=raw?raw.name:"";if(rn){miss=0;if(rn===cand){hold++;if(hold>=2||raw.fire)act=raw;}else{cand=rn;hold=1;}}else{miss++;if(miss>=5){act=null;cand="";hold=0;}}if(act){let bg=act.bg,t=act.bg+"66";if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}if(act.fire){const f=Math.floor(Math.random()*28);bg=`hsl(${f},100%,48%)`;t=`hsla(${f},100%,50%,.45)`;}document.body.style.backgroundColor=bg;document.body.style.color=act.text;banner.innerText=act.name;banner.style.color=act.text;ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);}else{document.body.style.backgroundColor="#0a0a0c";document.body.style.color="#ffffff";banner.innerText="";}for(const lm of res.landmarks){ctx.fillStyle=act?act.text:"#00f0ff";for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}}}
+      if(video.currentTime!==lastT){lastT=video.currentTime;const res=hl.detectForVideo(video,performance.now());statusText.innerText=`Status: Ready! Hands detected: ${res.landmarks.length}`;updateCombo(res.landmarks);const raw=detect(res.landmarks),rn=raw?raw.name:"";if(rn){miss=0;if(rn===cand){hold++;if(hold>=2||raw.fire)act=raw;}else{cand=rn;hold=1;}}else{miss++;if(miss>=10){act=null;cand="";hold=0;}}if(act){let bg=act.bg,t=act.bg+"66";if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}if(act.fire){const f=Math.floor(Math.random()*28);bg=`hsl(${f},100%,48%)`;t=`hsla(${f},100%,50%,.45)`;}document.body.style.backgroundColor=bg;document.body.style.color=act.text;banner.innerText=act.name;banner.style.color=act.text;ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);}else{document.body.style.backgroundColor="#0a0a0c";document.body.style.color="#ffffff";banner.innerText="";}for(const lm of res.landmarks){ctx.fillStyle=act?act.text:"#00f0ff";for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}}}
       requestAnimationFrame(predict);
     }
   </script>
