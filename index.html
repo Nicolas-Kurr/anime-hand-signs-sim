@@ -166,7 +166,8 @@
       comboBar.textContent=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 BLOW HARD INTO MIC!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
     }
 
-    function detect(hs){
+        function detect(hs,face){
+
       const now=performance.now();
       if(now<fnafUntil)return{char:"Freddy Fazbear",title:"JOIN US FOR A BITE!",bg:"#9333ea",text:"#ffffff"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
