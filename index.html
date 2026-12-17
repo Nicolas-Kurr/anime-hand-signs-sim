@@ -114,6 +114,15 @@
         const cryAudio = new Audio("cryforme.mp3");
     let cryPlaying = false;
 
+        const jackpotAudio = new Audio("jackpot.mp3");
+    let jpPumps = 0, jpDir = 0, jpLastY = null, jpLastT = 0, jpUntil = 0;
+
+    function playJackpotSong() {
+      jackpotAudio.currentTime = 0;
+      jackpotAudio.volume = 0.85;
+      jackpotAudio.play().catch(err => console.warn("Audio blocked:", err));
+    }
+
 
     function playBiteSong() {
       biteAudio.currentTime = 0;
@@ -133,6 +142,38 @@
       else if(fnafStep===3&&hs.length===2&&isBiteClaw(hs[0])&&isBiteClaw(hs[1])){fnafStep=0;fnafUntil=now+4200;renderFreddies(4);playBiteSong();}
       if(fnafStep===0&&now>=fnafUntil)renderFreddies(0);
     }
+
+        function updateJackpotPump(hs) {
+      const now = performance.now();
+      if (jpPumps > 0 && now - jpLastT > 2200) { jpPumps = 0; jpDir = 0; jpLastY = null; }
+      if (hs.length === 2) {
+        const [a, b] = hs;
+        if (isFist(a) && isFist(b) && dist(a[9], b[9]) >= .18) {
+          const avgY = (a[9].y + b[9].y) / 2;
+          if (jpLastY !== null) {
+            const dy = avgY - jpLastY;
+            if (Math.abs(dy) > .035) {
+              const dir = dy > 0 ? 1 : -1;
+              if (dir !== jpDir) {
+                jpDir = dir;
+                jpPumps++;
+                jpLastT = now;
+                jpLastY = avgY;
+                if (jpPumps >= 4) {
+                  jpPumps = 0; jpDir = 0; jpLastY = null;
+                  jpUntil = now + 5000;
+                  playJackpotSong();
+                }
+              }
+            }
+          } else {
+            jpLastY = avgY;
+            jpLastT = now;
+          }
+        }
+      }
+    }
+
 
     function detectOneHand(h){
       if(isPeace(h)){
@@ -171,8 +212,10 @@
 
       const now=performance.now();
       if(now<fnafUntil)return{char:"Freddy Fazbear",title:"JOIN US FOR A BITE!",bg:"#9333ea",text:"#ffffff"};
+                if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
       if(!hs.length)return null;
+          
       if(hs.length===1){
         if(twoHandLock)return act;
         return detectOneHand(hs[0]);
@@ -218,7 +261,10 @@
         statusText.textContent=`Status: Ready! Hands: ${twoHandLock?2:lms.length} | Face: ${face?"Tracked":"None"}`;
         updateCombo(lms);
         updateFnafCombo(lms,face);
+                updateJackpotPump(lms);
         const raw=detect(lms,face),rn=raw?raw.title:"";
+                if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!")act=raw;}else{cand=rn;hold=1;}}
+
         if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire||rn==="JOIN US FOR A BITE!")act=raw;}else{cand=rn;hold=1;}}
         else{miss++;if(miss>=12){act=null;cand="";hold=0;}}
         if(act&&act.cry){
