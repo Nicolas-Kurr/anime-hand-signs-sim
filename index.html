@@ -25,9 +25,9 @@
     <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>⛩️ <b>Sukuna:</b> Middle & ring up together, index/pinky curled</div>
+      <div>⛩️ <b>Sukuna:</b> Middle & ring fingertips touch up high</div>
       <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch, index up)</div>
-      <div>💍 <b>Yuta:</b> Index up & apart, lower fingers touching</div>
+      <div>💍 <b>Yuta:</b> Index fingers up & apart, lower fingers touching</div>
       <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
       <div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
       <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div>
@@ -50,16 +50,16 @@
     const statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micFill=document.getElementById("mic-fill");
     const banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
     let hl,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0;
-    const BLOW_TARGET=88,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.textContent="Status: 1/4 Requesting camera & mic...";
       try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
         const ac=new(window.AudioContext||window.webkitAudioContext)();
-        analyser=ac.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.4;
+        analyser=ac.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
         ac.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
         statusText.textContent="Status: 2/4 Downloading vision script...";
         const{HandLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
@@ -70,20 +70,26 @@
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
-        const up=(h,t,p)=>h[t].y<h[p].y-.015,dn=(h,t,p)=>h[t].y>h[p].y+.01;
+        const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
     const isFist=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isOpen=h=>up(h,8,6)&&up(h,12,10)&&up(h,16,14)&&up(h,20,18)&&dist(h[4],h[8])>.06;
     const isOk=h=>dist(h[4],h[8])<.06&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
     const isIdxOnly=h=>up(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
-    const isMidRing=h=>dn(h,8,6)&&up(h,12,10)&&up(h,16,14)&&dn(h,20,18);
+    const isSukunaHand=h=>up(h,12,9)&&up(h,16,13)&&h[12].y<h[8].y-.015&&h[16].y<h[20].y-.015;
     const isPeace=h=>up(h,8,6)&&up(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isShaka=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&up(h,20,18)&&dist(h[4],h[20])>.14;
 
-    function getMic(){if(!analyser)return 0;analyser.getByteFrequencyData(micData);let s=0;for(let i=0;i<micData.length;i++)s+=micData[i];return s/micData.length;}
+    function getBlowPower(){
+      if(!analyser)return 0;
+      analyser.getByteFrequencyData(micData);
+      let s=0;for(let i=0;i<14;i++)s+=micData[i];
+      const avg=s/14;
+      return Math.max(0,avg-NOISE_FLOOR);
+    }
 
     function updateCombo(hs){
-      const now=performance.now(),lvl=getMic();
-      micFill.style.width=Math.min(100,Math.round((lvl/BLOW_TARGET)*100))+"%";
+      const now=performance.now(),pwr=getBlowPower();
+      micFill.style.width=Math.min(100,Math.round((pwr/BLOW_RANGE)*100))+"%";
       if(step>0&&now-stepT>5000)step=0;
       if(hs.length===2){
         const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);
@@ -91,7 +97,7 @@
         else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}
         else if(step===2&&isIdxOnly(a)&&isIdxOnly(b)&&iD<.11){step=3;stepT=now;}
       }
-      if(step===3&&lvl>=BLOW_TARGET){step=0;fireUntil=now+4000;}
+      if(step===3&&pwr>=BLOW_RANGE){step=0;fireUntil=now+4000;}
       comboBar.textContent=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 BLOW HARD INTO MIC!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
     }
 
@@ -109,11 +115,12 @@
       }
       if(hs.length===2){
         const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),pD=dist(a[20],b[20]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]);
-        if(isMidRing(a)&&isMidRing(b)&&mD<.12&&rD<.12)return{title:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};
+        const rKnuckleD=dist(a[14],b[14]),pKnuckleD=dist(a[18],b[18]);
+        if(isSukunaHand(a)&&isSukunaHand(b)&&mD<.15&&rD<.15)return{title:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};
         if((isIdxOnly(a)&&isFist(b))||(isIdxOnly(b)&&isFist(a)))return{title:"COFFIN OF THE IRON MOUNTAIN",bg:"#f97316",text:"#000000"};
         if((isOk(a)&&isOpen(b))||(isOk(b)&&isOpen(a)))return{title:"IDLE DEATH GAMBLE",bg:"#22c55e",text:"#000000"};
-        if(isIdxOnly(a)&&isIdxOnly(b)&&tD<.10&&iD>=.08&&iD<.24)return{title:"CHIMERA SHADOW GARDEN",bg:"#000000",text:"#ffffff"};
-        if(isIdxOnly(a)&&isIdxOnly(b)&&tD>=.10&&iD>.08&&rD<.13&&pD<.13)return{title:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};
+        if(isIdxOnly(a)&&isIdxOnly(b)&&tD<.10&&iD>=.07&&iD<.24)return{title:"CHIMERA SHADOW GARDEN",bg:"#000000",text:"#ffffff"};
+        if(isIdxOnly(a)&&isIdxOnly(b)&&iD>.07&&(rD<.18||pD<.18||rKnuckleD<.16||pKnuckleD<.16))return{title:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};
         if(isOpen(a)&&isOpen(b)&&tD<.09&&iD>.09)return{title:"DOMAIN EXPANSION",bg:"#eab308",text:"#000000"};
         if(isFist(a)&&isFist(b)&&paD<.20){
           const thUp=a[4].y<a[5].y-.035&&b[4].y<b[5].y-.035,thDn=a[4].y>a[5].y-.01&&b[4].y>b[5].y-.01;
