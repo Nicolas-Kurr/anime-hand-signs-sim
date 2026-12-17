@@ -6,10 +6,12 @@
   <title>JJK Domain Expansion & Jutsu</title>
   <style>
     body{margin:0;background:#0a0a0c;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden}
-    #container{position:relative;width:680px;height:500px;margin-top:10px;border-radius:12px;overflow:hidden;border:2px solid #333;box-shadow:0 0 30px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center}
+    #container{position:relative;width:680px;height:500px;margin-top:8px;border-radius:12px;overflow:hidden;border:2px solid #333;box-shadow:0 0 30px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center}
     video,canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
-    #ui{text-align:center;z-index:10;margin-top:6px;max-width:1050px}
-    h2{margin:2px 0}#status{font-weight:bold;color:#00f0ff;margin-bottom:4px}#combo-bar{font-size:.85rem;font-weight:bold;color:#fb923c;margin-bottom:6px}
+    #ui{text-align:center;z-index:10;margin-top:6px;max-width:1050px;display:flex;flex-direction:column;align-items:center}
+    h2{margin:2px 0}#status{font-weight:bold;color:#00f0ff;margin-bottom:3px}#combo-bar{font-size:.85rem;font-weight:bold;color:#fb923c;margin-bottom:4px}
+    #mic-wrap{width:280px;height:10px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-bottom:6px;border:1px solid rgba(255,255,255,.25)}
+    #mic-fill{height:100%;width:0%;background:linear-gradient(90deg,#facc15,#f97316,#ef4444);transition:width .05s linear}
     #start-btn{z-index:20;padding:14px 28px;font-size:1.1rem;font-weight:bold;background:#00f0ff;color:#000;border:none;border-radius:8px;cursor:pointer}
     .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:.76rem;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:8px}
     #domain-banner{position:absolute;bottom:18px;width:100%;text-align:center;font-size:1.75rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
@@ -18,8 +20,9 @@
 <body>
   <div id="ui">
     <h2>JJK Domain Expansion & Jutsu</h2>
-    <div id="status">Status: Click "Start Camera" to begin</div>
+    <div id="status">Status: Click "Start Camera & Mic" to begin</div>
     <div id="combo-bar">Fireball Combo: [1. Snake] → [2. Ram] → [3. Tiger] → [4. Blow into Mic]</div>
+    <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div><div>⛩️ <b>Sukuna:</b> Middle & ring fingertips touch</div><div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch, index up)</div>
       <div>💍 <b>Yuta:</b> Index up & apart, ring/pinky touch</div><div>🎰 <b>Hakari:</b> OK sign + open flat hand</div><div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
@@ -30,8 +33,9 @@
   <div id="container"><button id="start-btn">Start Camera & Mic</button><video id="webcam" autoplay playsinline></video><canvas id="output_canvas" width="680" height="500"></canvas><div id="domain-banner"></div></div>
   <script type="module">
     const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/"),MOD=["https:/",["storage","googleapis","com"].join("."),"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
-    const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d"),statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
+    const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d"),statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micFill=document.getElementById("mic-fill"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
     let hl,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0;
+    const BLOW_TARGET=68;
     const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.innerText="Status: 1/4 Requesting camera & mic...";
@@ -50,10 +54,12 @@
     const isOk=h=>dist(h[4],h[8])<.065&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isOpen=h=>dist(h[4],h[8])>.06&&h[8].y<h[6].y&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isUp=h=>h[8].y<h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y,isFist=h=>h[8].y>h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y;
     function getMicLevel(){if(!analyser)return 0;analyser.getByteFrequencyData(micData);let sum=0;for(let i=0;i<micData.length;i++)sum+=micData[i];return sum/micData.length;}
     function updateCombo(hs){
-      const now=performance.now();if(step>0&&now-stepT>4500)step=0;
+      const now=performance.now(),lvl=getMicLevel();
+      micFill.style.width=Math.min(100,Math.round((lvl/BLOW_TARGET)*100))+"%";
+      if(step>0&&now-stepT>4500)step=0;
       if(hs.length===2){const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);if(step===0&&isFist(a)&&isFist(b)&&pD<.22){step=1;stepT=now;}else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}else if(step===2&&isUp(a)&&isUp(b)&&iD<.11){step=3;stepT=now;}}
-      if(step===3&&getMicLevel()>45){step=0;fireUntil=now+4000;}
-      comboBar.innerText=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram: Both Hands Open Together] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger: Index Fingers Together] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 BLOW INTO YOUR MIC NOW!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
+      if(step===3&&lvl>=BLOW_TARGET){step=0;fireUntil=now+4000;}
+      comboBar.innerText=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram: Both Hands Open Together] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger: Index Fingers Together] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 FILL THE BLOW BAR NOW!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
     }
     function detect(hs){
       if(performance.now()<fireUntil)return{name:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};if(!hs.length)return null;
