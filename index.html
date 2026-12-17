@@ -8,12 +8,12 @@
     body{margin:0;background:#0a0a0c;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden}
     #container{position:relative;width:680px;height:500px;margin-top:8px;border-radius:12px;overflow:hidden;border:2px solid #333;display:flex;align-items:center;justify-content:center}
     video,canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
-    #ui{text-align:center;z-index:10;margin-top:6px;max-width:1050px;display:flex;flex-direction:column;align-items:center}
+    #ui{text-align:center;z-index:10;margin-top:6px;max-width:1100px;display:flex;flex-direction:column;align-items:center}
     h2{margin:2px 0}#status{font-weight:bold;color:#00f0ff;margin-bottom:3px}#combo-bar{font-size:.85rem;font-weight:bold;color:#fb923c;margin-bottom:4px}
     #mic-wrap{width:280px;height:10px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-bottom:6px;border:1px solid rgba(255,255,255,.25)}
     #mic-fill{height:100%;width:0%;background:linear-gradient(90deg,#facc15,#f97316,#ef4444);transition:width .05s linear}
     #start-btn{z-index:20;padding:14px 28px;font-size:1.1rem;font-weight:bold;background:#00f0ff;color:#000;border:none;border-radius:8px;cursor:pointer}
-    .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;font-size:.76rem;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:8px}
+    .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:.74rem;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:8px}
     #domain-banner{position:absolute;bottom:18px;width:100%;text-align:center;font-size:1.75rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
   </style>
 </head>
@@ -25,16 +25,19 @@
     <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>⛩️ <b>Sukuna:</b> Middle & ring fingertips touch up high</div>
-      <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch, index up)</div>
-      <div>💍 <b>Yuta:</b> Index fingers up & apart, lower fingers touching</div>
-      <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
+      <div>⛩️ <b>Sukuna:</b> Middle & ring up high</div>
+      <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch)</div>
+      <div>💍 <b>Yuta:</b> Hands close, both index up & apart</div>
+      <div>🎰 <b>Hakari:</b> OK sign + open hand</div>
       <div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
       <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div>
       <div>👐 <b>Mahito:</b> Double thumbs-up fists</div>
-      <div>🌊 <b>Dagon:</b> 1-hand Shaka (thumb & pinky out)</div>
+      <div>🌊 <b>Dagon:</b> 1-hand Shaka</div>
       <div>☸️ <b>Mahoraga:</b> Both closed fists together</div>
-      <div>🔥 <b>Fireball Jutsu:</b> Snake → Ram → Tiger → Blow</div>
+      <div>🌀 <b>Rasengan:</b> 1 open palm stacked over other</div>
+      <div>⚡ <b>Chidori:</b> Grab wrist with open hand</div>
+      <div>🐸 <b>Summoning:</b> Open palm low + 1 fist</div>
+      <div>🔥 <b>Fireball:</b> Snake → Ram → Tiger → Blow</div>
     </div>
   </div>
   <div id="container">
@@ -70,7 +73,7 @@
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
-        const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
+    const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
     const isFist=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isOpen=h=>up(h,8,6)&&up(h,12,10)&&up(h,16,14)&&up(h,20,18)&&dist(h[4],h[8])>.06;
     const isOk=h=>dist(h[4],h[8])<.06&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
@@ -83,8 +86,7 @@
       if(!analyser)return 0;
       analyser.getByteFrequencyData(micData);
       let s=0;for(let i=0;i<14;i++)s+=micData[i];
-      const avg=s/14;
-      return Math.max(0,avg-NOISE_FLOOR);
+      return Math.max(0,(s/14)-NOISE_FLOOR);
     }
 
     function updateCombo(hs){
@@ -114,14 +116,24 @@
         return null;
       }
       if(hs.length===2){
-        const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),pD=dist(a[20],b[20]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]);
-        const rKnuckleD=dist(a[14],b[14]),pKnuckleD=dist(a[18],b[18]);
+        const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]);
         if(isSukunaHand(a)&&isSukunaHand(b)&&mD<.15&&rD<.15)return{title:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};
-        if((isIdxOnly(a)&&isFist(b))||(isIdxOnly(b)&&isFist(a)))return{title:"COFFIN OF THE IRON MOUNTAIN",bg:"#f97316",text:"#000000"};
         if((isOk(a)&&isOpen(b))||(isOk(b)&&isOpen(a)))return{title:"IDLE DEATH GAMBLE",bg:"#22c55e",text:"#000000"};
+        // Chidori: 1 open hand while other hand grabs its wrist
+        if((isOpen(a)&&dist(b[9],a[0])<.14)||(isOpen(b)&&dist(a[9],b[0])<.14))return{title:"CHIDORI!",zap:true,text:"#ffffff"};
+        // Rasengan: 2 open hands stacked vertically (one palm above the other)
+        if(isOpen(a)&&isOpen(b)&&Math.abs(a[9].x-b[9].x)<.15&&Math.abs(a[9].y-b[9].y)>.09)return{title:"RASENGAN!",bg:"#38bdf8",text:"#000000"};
+        // Summoning Jutsu: 1 open palm pressed low at bottom of screen + 1 fist
+        if((isOpen(a)&&a[9].y>.62&&isFist(b))||(isOpen(b)&&b[9].y>.62&&isFist(a)))return{title:"SUMMONING JUTSU!",bg:"#991b1b",text:"#ffffff"};
+        // Jogo: 1 index pointing up + 1 fist (not low)
+        if((isIdxOnly(a)&&isFist(b))||(isIdxOnly(b)&&isFist(a)))return{title:"COFFIN OF THE IRON MOUNTAIN",bg:"#f97316",text:"#000000"};
+        // Megumi: 2-hand wolf (thumbs touching, both index up)
         if(isIdxOnly(a)&&isIdxOnly(b)&&tD<.10&&iD>=.07&&iD<.24)return{title:"CHIMERA SHADOW GARDEN",bg:"#000000",text:"#ffffff"};
-        if(isIdxOnly(a)&&isIdxOnly(b)&&iD>.07&&(rD<.18||pD<.18||rKnuckleD<.16||pKnuckleD<.16))return{title:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};
+        // Yuta (Reliable): Both index fingers up & apart while palms/wrists are close together
+        if(isIdxOnly(a)&&isIdxOnly(b)&&iD>.08&&paD<.24&&tD>=.10)return{title:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};
+        // Yuji: Both hands open, thumbs touching
         if(isOpen(a)&&isOpen(b)&&tD<.09&&iD>.09)return{title:"DOMAIN EXPANSION",bg:"#eab308",text:"#000000"};
+        // Mahito & Mahoraga
         if(isFist(a)&&isFist(b)&&paD<.20){
           const thUp=a[4].y<a[5].y-.035&&b[4].y<b[5].y-.035,thDn=a[4].y>a[5].y-.01&&b[4].y>b[5].y-.01;
           if(thUp)return{title:"SELF-EMBODIMENT OF PERFECTION",bg:"#ffffff",text:"#000000"};
@@ -145,6 +157,7 @@
           let bg=act.bg,t=act.bg+"66";
           if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}
           if(act.fire){const f=Math.floor(Math.random()*28);bg=`hsl(${f},100%,48%)`;t=`hsla(${f},100%,50%,.45)`;}
+          if(act.zap){const z=Math.random()>.5?"#3b82f6":"#e0f2fe";bg=z;t=z+"66";}
           document.body.style.backgroundColor=bg;document.body.style.color=act.text;
           banner.textContent=act.title;banner.style.color=act.text;
           ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);
