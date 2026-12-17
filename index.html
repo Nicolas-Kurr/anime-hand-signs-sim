@@ -6,7 +6,7 @@
   <title>JJK Domain Expansion & Jutsu</title>
   <style>
     body{margin:0;background:#0a0a0c;color:#fff;font-family:system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;overflow:hidden}
-    #container{position:relative;width:680px;height:500px;margin-top:8px;border-radius:12px;overflow:hidden;border:2px solid #333;box-shadow:0 0 30px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center}
+    #container{position:relative;width:680px;height:500px;margin-top:8px;border-radius:12px;overflow:hidden;border:2px solid #333;display:flex;align-items:center;justify-content:center}
     video,canvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
     #ui{text-align:center;z-index:10;margin-top:6px;max-width:1050px;display:flex;flex-direction:column;align-items:center}
     h2{margin:2px 0}#status{font-weight:bold;color:#00f0ff;margin-bottom:3px}#combo-bar{font-size:.85rem;font-weight:bold;color:#fb923c;margin-bottom:4px}
@@ -24,54 +24,134 @@
     <div id="combo-bar">Fireball Combo: [1. Snake] → [2. Ram] → [3. Tiger] → [4. Blow into Mic]</div>
     <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
-      <div>🤞 <b>Gojo:</b> Cross middle over index</div><div>⛩️ <b>Sukuna:</b> Middle & ring fingertips touch</div><div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch, index up)</div>
-      <div>💍 <b>Yuta:</b> Index up & apart, ring/pinky touch</div><div>🎰 <b>Hakari:</b> OK sign + open flat hand</div><div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
-      <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div><div>👐 <b>Mahito:</b> Double thumbs-up fists</div><div>🌊 <b>Dagon:</b> 1-hand Shaka (thumb & pinky out)</div>
-      <div>☸️ <b>Mahoraga:</b> Both closed fists together</div><div>🔥 <b>Fireball Jutsu:</b> Snake → Ram → Tiger → Blow</div>
+      <div>🤞 <b>Gojo:</b> Cross middle over index</div>
+      <div>⛩️ <b>Sukuna:</b> Middle & ring up together, index/pinky curled</div>
+      <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch, index up)</div>
+      <div>💍 <b>Yuta:</b> Index up & apart, lower fingers touching</div>
+      <div>🎰 <b>Hakari:</b> OK sign + open flat hand</div>
+      <div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
+      <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div>
+      <div>👐 <b>Mahito:</b> Double thumbs-up fists</div>
+      <div>🌊 <b>Dagon:</b> 1-hand Shaka (thumb & pinky out)</div>
+      <div>☸️ <b>Mahoraga:</b> Both closed fists together</div>
+      <div>🔥 <b>Fireball Jutsu:</b> Snake → Ram → Tiger → Blow</div>
     </div>
   </div>
-  <div id="container"><button id="start-btn">Start Camera & Mic</button><video id="webcam" autoplay playsinline></video><canvas id="output_canvas" width="680" height="500"></canvas><div id="domain-banner"></div></div>
+  <div id="container">
+    <button id="start-btn">Start Camera & Mic</button>
+    <video id="webcam" autoplay playsinline></video>
+    <canvas id="output_canvas" width="680" height="500"></canvas>
+    <div id="domain-banner"></div>
+  </div>
   <script type="module">
-    const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/"),MOD=["https:/",["storage","googleapis","com"].join("."),"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
-    const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d"),statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micFill=document.getElementById("mic-fill"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
+    const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+    const MOD=["https:/",["storage","googleapis","com"].join("."),"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
+    const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d");
+    const statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micFill=document.getElementById("mic-fill");
+    const banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
     let hl,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0;
-    const BLOW_TARGET=68;
-    const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const BLOW_TARGET=88,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+    const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
     startBtn.addEventListener("click",async()=>{
-      startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.innerText="Status: 1/4 Requesting camera & mic...";
+      startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.textContent="Status: 1/4 Requesting camera & mic...";
       try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:true});
+        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
-        const audioCtx=new(window.AudioContext||window.webkitAudioContext)();
-        analyser=audioCtx.createAnalyser();analyser.fftSize=256;
-        audioCtx.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
-        statusText.innerText="Status: 2/4 Downloading vision script...";const{HandLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
-        statusText.innerText="Status: 3/4 Loading WASM engine...";const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        statusText.innerText="Status: 4/4 Downloading hand model...";hl=await HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.08,minHandPresenceConfidence:.08,minTrackingConfidence:.08});
-        startBtn.style.display="none";statusText.innerText="Status: Ready! Make a hand sign.";predict();
-      }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.innerText="Failed: "+e.message;}
+        const ac=new(window.AudioContext||window.webkitAudioContext)();
+        analyser=ac.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.4;
+        ac.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
+        statusText.textContent="Status: 2/4 Downloading vision script...";
+        const{HandLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
+        statusText.textContent="Status: 3/4 Loading WASM engine...";
+        const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+        statusText.textContent="Status: 4/4 Downloading hand model...";
+        hl=await HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.12,minHandPresenceConfidence:.12,minTrackingConfidence:.12});
+        startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
+      }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
-    const isOk=h=>dist(h[4],h[8])<.065&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isOpen=h=>dist(h[4],h[8])>.06&&h[8].y<h[6].y&&h[12].y<h[10].y&&h[16].y<h[14].y&&h[20].y<h[18].y,isUp=h=>h[8].y<h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y,isFist=h=>h[8].y>h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y;
-    function getMicLevel(){if(!analyser)return 0;analyser.getByteFrequencyData(micData);let sum=0;for(let i=0;i<micData.length;i++)sum+=micData[i];return sum/micData.length;}
+        const up=(h,t,p)=>h[t].y<h[p].y-.015,dn=(h,t,p)=>h[t].y>h[p].y+.01;
+    const isFist=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
+    const isOpen=h=>up(h,8,6)&&up(h,12,10)&&up(h,16,14)&&up(h,20,18)&&dist(h[4],h[8])>.06;
+    const isOk=h=>dist(h[4],h[8])<.06&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
+    const isIdxOnly=h=>up(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
+    const isMidRing=h=>dn(h,8,6)&&up(h,12,10)&&up(h,16,14)&&dn(h,20,18);
+    const isPeace=h=>up(h,8,6)&&up(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
+    const isShaka=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&up(h,20,18)&&dist(h[4],h[20])>.14;
+
+    function getMic(){if(!analyser)return 0;analyser.getByteFrequencyData(micData);let s=0;for(let i=0;i<micData.length;i++)s+=micData[i];return s/micData.length;}
+
     function updateCombo(hs){
-      const now=performance.now(),lvl=getMicLevel();
+      const now=performance.now(),lvl=getMic();
       micFill.style.width=Math.min(100,Math.round((lvl/BLOW_TARGET)*100))+"%";
-      if(step>0&&now-stepT>4500)step=0;
-      if(hs.length===2){const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);if(step===0&&isFist(a)&&isFist(b)&&pD<.22){step=1;stepT=now;}else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}else if(step===2&&isUp(a)&&isUp(b)&&iD<.11){step=3;stepT=now;}}
+      if(step>0&&now-stepT>5000)step=0;
+      if(hs.length===2){
+        const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);
+        if(step===0&&isFist(a)&&isFist(b)&&pD<.22){step=1;stepT=now;}
+        else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}
+        else if(step===2&&isIdxOnly(a)&&isIdxOnly(b)&&iD<.11){step=3;stepT=now;}
+      }
       if(step===3&&lvl>=BLOW_TARGET){step=0;fireUntil=now+4000;}
-      comboBar.innerText=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram: Both Hands Open Together] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger: Index Fingers Together] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 FILL THE BLOW BAR NOW!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
+      comboBar.textContent=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 BLOW HARD INTO MIC!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
     }
+
     function detect(hs){
-      if(performance.now()<fireUntil)return{name:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};if(!hs.length)return null;
-      if(hs.length===1){const h=hs[0];if(h[8].y<h[6].y&&h[12].y<h[10].y&&h[16].y>h[14].y&&h[20].y>h[18].y){if(dist(h[8],h[12])<.048)return{name:"INFINITE VOID",bg:"#0055ff",text:"#ffffff"};if(dist(h[8],h[12])>.065)return{name:"GOAL OF THE GODS",rainbow:true,text:"#ffffff"};}if(h[20].y<h[18].y&&h[8].y>h[6].y&&h[12].y>h[10].y&&h[16].y>h[14].y&&dist(h[4],h[20])>.14)return{name:"HORIZON OF THE CAPTIVATING SKANDHA",bg:"#06b6d4",text:"#000000"};return null;}
-      if(hs.length===2){const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),pD=dist(a[20],b[20]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]),iUp=a[8].y<a[6].y&&b[8].y<b[6].y,mrUp=a[12].y<a[10].y&&b[12].y<b[10].y&&a[16].y<a[14].y&&b[16].y<b[14].y,mrDn=a[12].y>a[10].y&&b[12].y>b[10].y&&a[16].y>a[14].y&&b[16].y>b[14].y,thUp=a[4].y<a[5].y-.03&&b[4].y<b[5].y-.03;if(mrUp&&mD<.12&&rD<.12&&iD>.05)return{name:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};if((isUp(a)&&isFist(b))||(isUp(b)&&isFist(a)))return{name:"COFFIN OF THE IRON MOUNTAIN",bg:"#f97316",text:"#000000"};if((isOk(a)&&isOpen(b))||(isOk(b)&&isOpen(a)))return{name:"IDLE DEATH GAMBLE",bg:"#22c55e",text:"#000000"};if(iUp&&tD<.11&&mrDn&&iD<.22)return{name:"CHIMERA SHADOW GARDEN",bg:"#000000",text:"#ffffff"};if(iUp&&iD>.06&&rD<.11&&pD<.11)return{name:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};if(isOpen(a)&&isOpen(b)&&tD<.10&&iD>.08)return{name:"DOMAIN EXPANSION",bg:"#eab308",text:"#000000"};if(isFist(a)&&isFist(b)&&thUp&&paD<.18)return{name:"SELF-EMBODIMENT OF PERFECTION",bg:"#ffffff",text:"#000000"};if(isFist(a)&&isFist(b)&&!thUp&&paD<.18)return{name:"WITH THIS TREASURE I SUMMON...",bg:"#d1d5db",text:"#000000"};}
+      if(performance.now()<fireUntil)return{title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
+      if(!hs.length)return null;
+      if(hs.length===1){
+        const h=hs[0];
+        if(isPeace(h)){
+          if(dist(h[8],h[12])<.045)return{title:"INFINITE VOID",bg:"#0055ff",text:"#ffffff"};
+          if(dist(h[8],h[12])>.075)return{title:"GOAL OF THE GODS",rainbow:true,text:"#ffffff"};
+        }
+        if(isShaka(h))return{title:"HORIZON OF THE CAPTIVATING SKANDHA",bg:"#06b6d4",text:"#000000"};
+        return null;
+      }
+      if(hs.length===2){
+        const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),pD=dist(a[20],b[20]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]);
+        if(isMidRing(a)&&isMidRing(b)&&mD<.12&&rD<.12)return{title:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};
+        if((isIdxOnly(a)&&isFist(b))||(isIdxOnly(b)&&isFist(a)))return{title:"COFFIN OF THE IRON MOUNTAIN",bg:"#f97316",text:"#000000"};
+        if((isOk(a)&&isOpen(b))||(isOk(b)&&isOpen(a)))return{title:"IDLE DEATH GAMBLE",bg:"#22c55e",text:"#000000"};
+        if(isIdxOnly(a)&&isIdxOnly(b)&&tD<.10&&iD>=.08&&iD<.24)return{title:"CHIMERA SHADOW GARDEN",bg:"#000000",text:"#ffffff"};
+        if(isIdxOnly(a)&&isIdxOnly(b)&&tD>=.10&&iD>.08&&rD<.13&&pD<.13)return{title:"AUTHENTIC MUTUAL LOVE",bg:"#7e22ce",text:"#ffffff"};
+        if(isOpen(a)&&isOpen(b)&&tD<.09&&iD>.09)return{title:"DOMAIN EXPANSION",bg:"#eab308",text:"#000000"};
+        if(isFist(a)&&isFist(b)&&paD<.20){
+          const thUp=a[4].y<a[5].y-.035&&b[4].y<b[5].y-.035,thDn=a[4].y>a[5].y-.01&&b[4].y>b[5].y-.01;
+          if(thUp)return{title:"SELF-EMBODIMENT OF PERFECTION",bg:"#ffffff",text:"#000000"};
+          if(thDn)return{title:"WITH THIS TREASURE I SUMMON...",bg:"#d1d5db",text:"#000000"};
+        }
+      }
       return null;
     }
+
     async function predict(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      if(video.currentTime!==lastT){lastT=video.currentTime;const res=hl.detectForVideo(video,performance.now());statusText.innerText=`Status: Ready! Hands detected: ${res.landmarks.length}`;updateCombo(res.landmarks);const raw=detect(res.landmarks),rn=raw?raw.name:"";if(rn){miss=0;if(rn===cand){hold++;if(hold>=2||raw.fire)act=raw;}else{cand=rn;hold=1;}}else{miss++;if(miss>=10){act=null;cand="";hold=0;}}if(act){let bg=act.bg,t=act.bg+"66";if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}if(act.fire){const f=Math.floor(Math.random()*28);bg=`hsl(${f},100%,48%)`;t=`hsla(${f},100%,50%,.45)`;}document.body.style.backgroundColor=bg;document.body.style.color=act.text;banner.innerText=act.name;banner.style.color=act.text;ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);}else{document.body.style.backgroundColor="#0a0a0c";document.body.style.color="#ffffff";banner.innerText="";}for(const lm of res.landmarks){ctx.fillStyle=act?act.text:"#00f0ff";for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}}}
+      if(video.currentTime!==lastT){
+        lastT=video.currentTime;
+        const res=hl.detectForVideo(video,performance.now());
+        statusText.textContent=`Status: Ready! Hands detected: ${res.landmarks.length}`;
+        updateCombo(res.landmarks);
+        const raw=detect(res.landmarks),rn=raw?raw.title:"";
+        if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire)act=raw;}else{cand=rn;hold=1;}}
+        else{miss++;if(miss>=8){act=null;cand="";hold=0;}}
+        if(act){
+          let bg=act.bg,t=act.bg+"66";
+          if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}
+          if(act.fire){const f=Math.floor(Math.random()*28);bg=`hsl(${f},100%,48%)`;t=`hsla(${f},100%,50%,.45)`;}
+          document.body.style.backgroundColor=bg;document.body.style.color=act.text;
+          banner.textContent=act.title;banner.style.color=act.text;
+          ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);
+        }else{document.body.style.backgroundColor="#0a0a0c";document.body.style.color="#ffffff";banner.textContent="";}
+        for(const lm of res.landmarks){
+          const col=act?act.text:"#00f0ff";ctx.strokeStyle=col;ctx.lineWidth=2;
+          for(const[i,j]of LINKS){ctx.beginPath();ctx.moveTo(lm[i].x*canvas.width,lm[i].y*canvas.height);ctx.lineTo(lm[j].x*canvas.width,lm[j].y*canvas.height);ctx.stroke();}
+          ctx.fillStyle=col;
+          for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
+        }
+      }
       requestAnimationFrame(predict);
     }
   </script>
 </body>
 </html>
+
