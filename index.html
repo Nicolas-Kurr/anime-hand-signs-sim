@@ -15,6 +15,7 @@
     #start-btn{z-index:20;padding:14px 28px;font-size:1.1rem;font-weight:bold;background:#00f0ff;color:#000;border:none;border-radius:8px;cursor:pointer}
     .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:.74rem;background:rgba(0,0,0,.45);padding:8px 12px;border-radius:8px}
     #char-tag{position:absolute;top:14px;left:16px;z-index:15;font-size:1.1rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;background:rgba(0,0,0,.55);padding:6px 12px;border-radius:8px;display:none;pointer-events:none}
+    #freddy-box{position:absolute;bottom:14px;right:14px;z-index:15;display:flex;gap:6px;pointer-events:none}
     #domain-banner{position:absolute;bottom:18px;width:100%;text-align:center;font-size:1.75rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;pointer-events:none;text-shadow:0 2px 10px rgba(0,0,0,.6)}
   </style>
 </head>
@@ -44,17 +45,21 @@
   <div id="container">
     <button id="start-btn">Start Camera & Mic</button>
     <div id="char-tag"></div>
+    <div id="freddy-box"></div>
     <video id="webcam" autoplay playsinline></video>
     <canvas id="output_canvas" width="680" height="500"></canvas>
     <div id="domain-banner"></div>
   </div>
   <script type="module">
     const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
-    const MOD=["https:/",["storage","googleapis","com"].join("."),"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
+    const HOST=["storage","googleapis","com"].join(".");
+    const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
+    const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
     const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d");
     const statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micWrap=document.getElementById("mic-wrap"),micFill=document.getElementById("mic-fill");
-    const charTag=document.getElementById("char-tag"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
-    let hl,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
+    const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
+    let hl,fl,audioCtx,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
+    let fnafStep=0,fnafT=0,fnafUntil=0;
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
@@ -63,27 +68,72 @@
       try{
         const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
-        const ac=new(window.AudioContext||window.webkitAudioContext)();
-        analyser=ac.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
-        ac.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
+        audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+        analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
+        audioCtx.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
         statusText.textContent="Status: 2/4 Downloading vision script...";
-        const{HandLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
+        const{HandLandmarker,FaceLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
         statusText.textContent="Status: 3/4 Loading WASM engine...";
         const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        statusText.textContent="Status: 4/4 Downloading hand model...";
-        hl=await HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.12,minHandPresenceConfidence:.12,minTrackingConfidence:.12});
+        statusText.textContent="Status: 4/4 Downloading Hand & Face AI models...";
+        [hl,fl]=await Promise.all([
+          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.12,minHandPresenceConfidence:.12,minTrackingConfidence:.12}),
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"CPU"},runningMode:"VIDEO",numFaces:1,minFaceDetectionConfidence:.2,minFacePresenceConfidence:.2,minTrackingConfidence:.2})
+        ]);
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
-    const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
+        const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
     const isFist=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isCupped=h=>!isFist(h)&&(dist(h[8],h[0])>.11||dist(h[12],h[0])>.11);
     const isOpen=h=>up(h,8,6)&&up(h,12,10)&&up(h,16,14)&&up(h,20,18)&&dist(h[4],h[8])>.06;
-    const isOk=h=>dist(h[4],h[8])<.06&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
+    const isOk=h=>dist(h[4],h[8])<.065&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
     const isIdxOnly=h=>up(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isSukunaHand=h=>up(h,12,9)&&up(h,16,13)&&h[12].y<h[8].y-.015&&h[16].y<h[20].y-.015;
     const isPeace=h=>up(h,8,6)&&up(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
     const isShaka=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&up(h,20,18)&&dist(h[4],h[20])>.14;
+
+    const isSidewaysHand=h=>Math.abs(h[8].x-h[0].x)>Math.abs(h[8].y-h[0].y)*1.15&&dist(h[8],h[0])>.13;
+    const isBiteClaw=h=>dist(h[4],h[8])<.085&&dist(h[4],h[12])<.095;
+    function isCryingOnCheeks(hs,face){
+      if(hs.length!==2)return false;
+      const[a,b]=hs;
+      if(!isFist(a)||!isFist(b))return false;
+      if(face){
+        const c1=face[234],c2=face[454];
+        return (dist(a[9],c1)<.17&&dist(b[9],c2)<.17)||(dist(a[9],c2)<.17&&dist(b[9],c1)<.17);
+      }
+      return a[9].y<.46&&b[9].y<.46&&dist(a[9],b[9])>.12;
+    }
+
+    const FREDDY_SVG=`<svg width="36" height="36" viewBox="0 0 64 64"><circle cx="14" cy="16" r="9" fill="#5c3317"/><circle cx="50" cy="16" r="9" fill="#5c3317"/><circle cx="14" cy="16" r="5" fill="#8b5a2b"/><circle cx="50" cy="16" r="5" fill="#8b5a2b"/><rect x="12" y="14" width="40" height="38" rx="14" fill="#6f3e1d"/><rect x="18" y="34" width="28" height="16" rx="8" fill="#a66e38"/><circle cx="24" cy="27" r="4" fill="#38bdf8"/><circle cx="40" cy="27" r="4" fill="#38bdf8"/><ellipse cx="32" cy="37" rx="5" ry="3" fill="#111"/><rect x="23" y="44" width="18" height="4" rx="1" fill="#fff"/><rect x="24" y="4" width="16" height="10" rx="2" fill="#18181b"/><rect x="19" y="12" width="26" height="3" fill="#18181b"/></svg>`;
+    const renderFreddies=c=>{freddyBox.innerHTML=FREDDY_SVG.repeat(c);};
+
+    function playBiteSong(){
+      if(!audioCtx)return;
+      if(audioCtx.state==="suspended")audioCtx.resume();
+      const notes=[[659.25,0,.18],[659.25,.2,.18],[659.25,.4,.18],[587.33,.6,.18],[523.25,.8,.28],[587.33,1.15,.18],[659.25,1.35,.28],[493.88,1.7,.28],[523.25,2.05,.18],[587.33,2.25,.18],[659.25,2.45,.28],[587.33,2.8,.18],[523.25,3.0,.18],[493.88,3.2,.28],[440.00,3.55,.45]];
+      const t0=audioCtx.currentTime+.05;
+      for(const[freq,offset,dur]of notes){
+        const osc=audioCtx.createOscillator(),gain=audioCtx.createGain();
+        osc.type="square";osc.frequency.setValueAtTime(freq,t0+offset);
+        gain.gain.setValueAtTime(.08,t0+offset);
+        gain.gain.exponentialRampToValueAtTime(.001,t0+offset+dur);
+        osc.connect(gain);gain.connect(audioCtx.destination);
+        osc.start(t0+offset);osc.stop(t0+offset+dur);
+      }
+    }
+
+    function updateFnafCombo(hs,face){
+      const now=performance.now();
+      if(now<fnafUntil){renderFreddies(4);return;}
+      if(fnafStep>0&&now-fnafT>5500){fnafStep=0;renderFreddies(0);}
+      if(fnafStep===0&&hs.some(isSidewaysHand)){fnafStep=1;fnafT=now;renderFreddies(1);}
+      else if(fnafStep===1&&isCryingOnCheeks(hs,face)){fnafStep=2;fnafT=now;renderFreddies(2);}
+      else if(fnafStep===2&&hs.length===2&&isOpen(hs[0])&&isOpen(hs[1])){fnafStep=3;fnafT=now;renderFreddies(3);}
+      else if(fnafStep===3&&hs.length===2&&isBiteClaw(hs[0])&&isBiteClaw(hs[1])){fnafStep=0;fnafUntil=now+4200;renderFreddies(4);playBiteSong();}
+      if(fnafStep===0&&now>=fnafUntil)renderFreddies(0);
+    }
 
     function detectOneHand(h){
       if(isPeace(h)){
@@ -100,7 +150,6 @@
       let s=0;for(let i=0;i<14;i++)s+=micData[i];
       return Math.max(0,(s/14)-NOISE_FLOOR);
     }
-
     function updateCombo(hs){
       const now=performance.now();
       if(step>0&&now-stepT>5000)step=0;
@@ -120,7 +169,9 @@
     }
 
     function detect(hs){
-      if(performance.now()<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
+      const now=performance.now();
+      if(now<fnafUntil)return{char:"Freddy Fazbear",title:"JOIN US FOR A BITE!",bg:"#9333ea",text:"#ffffff"};
+      if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
       if(!hs.length)return null;
       if(hs.length===1){
         if(twoHandLock)return act;
@@ -150,7 +201,10 @@
       ctx.clearRect(0,0,canvas.width,canvas.height);
       if(video.currentTime!==lastT){
         lastT=video.currentTime;
-        const res=hl.detectForVideo(video,performance.now());
+        const now=performance.now();
+        const res=hl.detectForVideo(video,now);
+        const faceRes=fl.detectForVideo(video,now);
+        const face=faceRes.faceLandmarks&&faceRes.faceLandmarks.length?faceRes.faceLandmarks[0]:null;
         const lms=res.landmarks;
         if(lms.length===2){twoHandLock=true;oneHandHold=0;lastHands=lms;}
         else if(lms.length===1){
@@ -160,10 +214,11 @@
           }
         }else{twoHandLock=false;oneHandHold=0;}
         const displayHands=(twoHandLock&&lms.length===1&&lastHands.length===2)?lastHands:lms;
-        statusText.textContent=`Status: Ready! Hands tracked: ${twoHandLock?2:lms.length}${twoHandLock?" (2-Hand Locked)":""}`;
+        statusText.textContent=`Status: Ready! Hands: ${twoHandLock?2:lms.length} | Face: ${face?"Tracked":"None"}`;
         updateCombo(lms);
+        updateFnafCombo(lms,face);
         const raw=detect(lms),rn=raw?raw.title:"";
-        if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire)act=raw;}else{cand=rn;hold=1;}}
+        if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire||rn==="JOIN US FOR A BITE!")act=raw;}else{cand=rn;hold=1;}}
         else{miss++;if(miss>=12){act=null;cand="";hold=0;}}
         if(act){
           let bg=act.bg,t=act.bg+"66";
@@ -175,6 +230,10 @@
           banner.textContent=act.title;banner.style.color=act.text;
           ctx.fillStyle=t;ctx.fillRect(0,0,canvas.width,canvas.height);
         }else{document.body.style.backgroundColor="#0a0a0c";document.body.style.color="#ffffff";charTag.style.display="none";banner.textContent="";}
+        if(face){
+          ctx.fillStyle="rgba(255,255,255,0.45)";
+          for(const idx of [234,454]){ctx.beginPath();ctx.arc(face[idx].x*canvas.width,face[idx].y*canvas.height,5,0,Math.PI*2);ctx.fill();}
+        }
         for(const lm of displayHands){
           const col=act?act.text:"#00f0ff";ctx.strokeStyle=col;ctx.lineWidth=2;
           for(const[i,j]of LINKS){ctx.beginPath();ctx.moveTo(lm[i].x*canvas.width,lm[i].y*canvas.height);ctx.lineTo(lm[j].x*canvas.width,lm[j].y*canvas.height);ctx.stroke();}
@@ -188,4 +247,4 @@
 </body>
 </html>
 
-    
+
