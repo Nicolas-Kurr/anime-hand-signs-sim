@@ -110,6 +110,9 @@
     const renderFreddies=c=>{freddyBox.innerHTML=FREDDY_SVG.repeat(c);};
 
        const biteAudio = new Audio("bite.mp3");
+        const cryAudio = new Audio("cryforme.mp3");
+    let cryPlaying = false;
+
 
     function playBiteSong() {
       biteAudio.currentTime = 0;
@@ -174,6 +177,7 @@
       }
       if(hs.length===2){
         const[a,b]=hs,mD=dist(a[12],b[12]),rD=dist(a[16],b[16]),iD=dist(a[8],b[8]),tD=dist(a[4],b[4]),paD=dist(a[9],b[9]);
+                if(fnafStep===0&&isCryingOnCheeks(hs,face))return{char:"Ironmouse",title:"CRY FOR ME!",bg:"#f472b6",text:"#ffffff",cry:true};
         if(isSukunaHand(a)&&isSukunaHand(b)&&mD<.15&&rD<.15)return{char:"Ryomen Sukuna",title:"MALEVOLENT SHRINE",bg:"#dc2626",text:"#ffffff"};
         if((isOk(a)&&isOpen(b))||(isOk(b)&&isOpen(a)))return{char:"Kinji Hakari",title:"IDLE DEATH GAMBLE",bg:"#22c55e",text:"#000000"};
         if((isOpen(a)&&dist(b[9],a[0])<.14)||(isOpen(b)&&dist(a[9],b[0])<.14))return{char:"Kakashi / Sasuke",title:"CHIDORI!",zap:true,text:"#ffffff"};
@@ -212,9 +216,13 @@
         statusText.textContent=`Status: Ready! Hands: ${twoHandLock?2:lms.length} | Face: ${face?"Tracked":"None"}`;
         updateCombo(lms);
         updateFnafCombo(lms,face);
-        const raw=detect(lms),rn=raw?raw.title:"";
+        const raw=detect(lms,face),rn=raw?raw.title:"";
         if(rn){miss=0;if(rn===cand){hold++;if(hold>=3||raw.fire||rn==="JOIN US FOR A BITE!")act=raw;}else{cand=rn;hold=1;}}
         else{miss++;if(miss>=12){act=null;cand="";hold=0;}}
+        if(act&&act.cry){
+          if(!cryPlaying){cryPlaying=true;cryAudio.currentTime=0;cryAudio.volume=0.8;cryAudio.play().catch(()=>{});}
+        }else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
+
         if(act){
           let bg=act.bg,t=act.bg+"66";
           if(act.rainbow){hue=(hue+25)%360;bg=`hsl(${hue},95%,50%)`;t=`hsla(${hue},95%,50%,.4)`;}
