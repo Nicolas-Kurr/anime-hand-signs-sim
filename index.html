@@ -60,6 +60,7 @@
     const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
     let hl,fl,audioCtx,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
     let fnafStep=0,fnafT=0,fnafUntil=0;
+    let gojoColor = "", gojoColorT = 0, purpleUntil = 0;
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
@@ -175,14 +176,48 @@
     }
 
 
-    function detectOneHand(h){
-      if(isPeace(h)){
-        if(dist(h[8],h[12])<.045)return{char:"Satoru Gojo",title:"INFINITE VOID",bg:"#0055ff",text:"#ffffff"};
-        if(dist(h[8],h[12])>.075)return{char:"Custom Secret",title:"GOAL OF THE GODS",rainbow:true,text:"#ffffff"};
-      }
-      if(isShaka(h))return{char:"Dagon",title:"HORIZON OF THE CAPTIVATING SKANDHA",bg:"#06b6d4",text:"#000000"};
-      return null;
+function detectOneHand(h) {
+  const now = performance.now();
+  if (now < purpleUntil) {
+    return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE", bg: "#9333ea", text: "#ffffff" };
+  }
+
+  // Expire stored Blue/Red charge after 3.5 seconds
+  if (gojoColor && now - gojoColorT > 3500) gojoColor = "";
+
+  // Check if index finger is pointing sideways (horizontal distance > vertical distance)
+  const dx = h[8].x - h[0].x;
+  const dy = h[8].y - h[0].y;
+  const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 1.2 && dn(h,12,10) && dn(h,16,14) && dn(h,20,18);
+
+  if (isPointingSideways) {
+    const current = dx > 0 ? "BLUE" : "RED"; // Flip > to < if you want Blue/Red on opposite sides
+
+    // If you switch from Blue -> Red or Red -> Blue quickly, trigger Hollow Purple!
+    if (gojoColor && gojoColor !== current) {
+      gojoColor = "";
+      purpleUntil = now + 4500;
+      return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE", bg: "#9333ea", text: "#ffffff" };
     }
+
+    gojoColor = current;
+    gojoColorT = now;
+
+    if (current === "BLUE") {
+      return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
+    } else {
+      return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
+    }
+  }
+
+  if (isPeace(h)) {
+    if (dist(h[8], h[12]) < .045) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
+    if (dist(h[8], h[12]) > .075) return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
+  }
+  if (isShaka(h)) return { char: "Dagon", title: "HORIZON OF THE CAPTIVATING SKANDHA", bg: "#06b6d4", text: "#000000" };
+  return null;
+}
+
 
     function getBlowPower(){
       if(!analyser)return 0;
@@ -210,8 +245,9 @@
 
         function detect(hs,face){
 
-      const now=performance.now();
-      if(now<fnafUntil)return{char:"Freddy Fazbear",title:"JOIN US FOR A BITE!",bg:"#9333ea",text:"#ffffff"};
+     const now = performance.now();
+if (now < purpleUntil) return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE", bg: "#9333ea", text: "#ffffff" };
+if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
                 if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
       if(!hs.length)return null;
@@ -236,6 +272,7 @@
           const thUp=a[4].y<a[5].y-.035&&b[4].y<b[5].y-.035,thDn=a[4].y>a[5].y-.01&&b[4].y>b[5].y-.01;
           if(thUp)return{char:"Mahito",title:"SELF-EMBODIMENT OF PERFECTION",bg:"#ffffff",text:"#000000"};
           if(thDn)return{char:"Megumi Fushiguro",title:"WITH THIS TREASURE I SUMMON...",bg:"#d1d5db",text:"#000000"};
+          
         }
       }
       return null;
