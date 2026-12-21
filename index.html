@@ -46,7 +46,7 @@
       <div>⚡ <b>Chidori:</b> Grab wrist with open hand</div>
       <div>🐸 <b>Summoning:</b> Open palm LOW (bottom) + 1 fist</div>
       <div>🔥 <b>Fireball:</b> Snake → Ram → Tiger → Blow</div>
-      <div>🍗 <b>Noah:</b> Say "Ryōiki Tenkai"</div>
+      <div>🍗 <b>Noah:</b> Say "Domain Expansion"</div>
     </div>
   </div>
   <div id="container">
@@ -59,7 +59,7 @@
   </div>
   <script type="module">
 
-         const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+    const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
@@ -115,7 +115,7 @@
         weightedSum += i * bins[i];
         vec.push(bins[i]);
       }
-      if (energy < 400) return null;
+      if (energy < 350) return null;
       const centroid = weightedSum / energy;
       const norm = Math.hypot(...vec) || 1;
       return { centroid, unit: vec.map(v => v / norm) };
@@ -123,11 +123,11 @@
 
     function matchesNoahVoice(liveVec) {
       if (!voiceProfile) return true;
-      if (!liveVec) return false;
+      if (!liveVec) return true;
       let dot = 0;
       for (let i = 0; i < liveVec.unit.length; i++) dot += liveVec.unit[i] * voiceProfile.unit[i];
       const pitchDiff = Math.abs(liveVec.centroid - voiceProfile.centroid);
-      return dot > 0.78 && pitchDiff < 7.0;
+      return dot > 0.72 && pitchDiff < 8.5;
     }
 
     if (enrollBtn) {
@@ -136,7 +136,7 @@
         isEnrolling = true;
         enrollSamples = [];
         enrollBtn.disabled = true;
-        voiceStatus.textContent = "🎙️ Say 'Ryōiki Tenkai' normally now (2s)...";
+        voiceStatus.textContent = "🎙️ Say 'Domain Expansion' normally now (2s)...";
         setTimeout(() => {
           isEnrolling = false;
           enrollBtn.disabled = false;
@@ -150,7 +150,7 @@
           } else {
             localStorage.removeItem("noahVoiceProfile");
             voiceProfile = null;
-            voiceStatus.textContent = "Too quiet — Lock cleared (Open)";
+            voiceStatus.textContent = "Voice Lock: 🔓 Cleared (Open)";
           }
         }, 2100);
       });
@@ -164,30 +164,31 @@
       rec.lang = "en-US";
       rec.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          const transcript = e.results[i][0].transcript.toLowerCase();
+          const transcript = e.results[i][0].transcript.toLowerCase().trim();
+          if (voiceStatus && !isEnrolling) {
+            const lockTag = voiceProfile ? "🔒" : "🔓";
+            voiceStatus.textContent = `${lockTag} Heard: "${transcript}"`;
+          }
           if (transcript.includes("persona")) {
             personaUntil = performance.now() + 2600;
           }
-          if (
-            transcript.includes("領域展開") ||
-            transcript.includes("ryoiki") ||
-            transcript.includes("tenkai") ||
-            transcript.includes("domain expansion") ||
-            transcript.includes("royiki") ||
-            transcript.includes("rio iki")
-          ) {
-            const recentVec = (performance.now() - lastSpokenTime < 2000) ? lastSpokenVec : getVoiceVector();
+          if (transcript.includes("domain expansion")) {
+            const recentVec = (performance.now() - lastSpokenTime < 2500) ? lastSpokenVec : getVoiceVector();
             if (matchesNoahVoice(recentVec)) {
               kfcUntil = performance.now() + 5500;
             } else if (voiceStatus) {
               voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
-              setTimeout(() => { if (voiceProfile) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah"; }, 1800);
             }
           }
         }
       };
+      rec.onerror = (err) => {
+        if (voiceStatus) voiceStatus.textContent = `Mic Speech Err: ${err.error}`;
+      };
       rec.onend = () => { try { rec.start(); } catch (_) {} };
       startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
+    } else if (voiceStatus) {
+      voiceStatus.textContent = "⚠️ Browser doesn't support SpeechRecognition (Use Chrome/Edge)";
     }
 
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
