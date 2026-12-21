@@ -269,9 +269,9 @@
       try{
         const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
-        audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+               audioCtx=new(window.AudioContext||window.webkitAudioContext)();
         analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
-        audioCtx.ediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
+        audioCtx.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
         statusText.textContent="Status: 2/4 Downloading vision script...";
         const{HandLandmarker,FaceLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
         statusText.textContent="Status: 3/4 Loading WASM engine...";
