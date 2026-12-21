@@ -25,6 +25,11 @@
     <div id="status">Status: Click "Start Camera & Mic" to begin</div>
     <div id="combo-bar">Fireball Combo: [1. Snake] → [2. Ram] → [3. Tiger] → [4. Blow into Mic]</div>
     <div id="mic-wrap"><div id="mic-fill"></div></div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+      <button id="enroll-btn" style="padding:5px 12px;font-size:.78rem;font-weight:bold;background:#dc2626;color:#fff;border:1px solid #facc15;border-radius:6px;cursor:pointer">🎙️ Calibrate Noah's Voice (2s)</button>
+      <span id="voice-status" style="font-size:.75rem;color:#facc15">Voice Lock: Uncalibrated (Open)</span>
+    </div>
+
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
       <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point Left/Right (Push palm to shoot • 2nd open palm + clap = <b>Hollow Nuke</b>)</div>
@@ -104,6 +109,88 @@
       };
       rec.onend = () => { try { rec.start(); } catch (_) {} };
       startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
+    }
+    // --- NOAH'S VOICE-LOCKED DOMAIN: KFC PARKING LOT ---
+    let kfcUntil = 0;
+    let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
+    let isEnrolling = false;
+    let enrollSamples = [];
+    const enrollBtn = document.getElementById("enroll-btn");
+    const voiceStatus = document.getElementById("voice-status");
+    if (voiceProfile && voiceStatus) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah";
+
+    function getVoiceVector() {
+      if (!analyser) return null;
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(bins);
+      let energy = 0, weightedSum = 0;
+      const vec = [];
+      for (let i = 2; i < 42; i++) {
+        energy += bins[i];
+        weightedSum += i * bins[i];
+        vec.push(bins[i]);
+      }
+      if (energy < 650) return null; // Silence / background hum
+      const centroid = weightedSum / energy;
+      const norm = Math.hypot(...vec) || 1;
+      return { centroid, unit: vec.map(v => v / norm) };
+    }
+
+    function matchesNoahVoice(liveVec) {
+      if (!voiceProfile) return true; // Open until calibrated
+      if (!liveVec) return false;
+      let dot = 0;
+      for (let i = 0; i < liveVec.unit.length; i++) dot += liveVec.unit[i] * voiceProfile.unit[i];
+      const pitchDiff = Math.abs(liveVec.centroid - voiceProfile.centroid);
+      return dot > 0.84 && pitchDiff < 5.5;
+    }
+
+    if (enrollBtn) {
+      enrollBtn.addEventListener("click", () => {
+        if (!analyser) { voiceStatus.textContent = "Start Camera & Mic first!"; return; }
+        isEnrolling = true;
+        enrollSamples = [];
+        enrollBtn.disabled = true;
+        voiceStatus.textContent = "🎙️ Speak 'Ryōiki Tenkai' now (2s)...";
+        setTimeout(() => {
+          isEnrolling = false;
+          enrollBtn.disabled = false;
+          if (enrollSamples.length >= 4) {
+            const avgCentroid = enrollSamples.reduce((s, v) => s + v.centroid, 0) / enrollSamples.length;
+            const avgUnit = enrollSamples[0].unit.map((_, idx) => enrollSamples.reduce((s, v) => s + v.unit[idx], 0) / enrollSamples.length);
+            const norm = Math.hypot(...avgUnit) || 1;
+            voiceProfile = { centroid: avgCentroid, unit: avgUnit.map(v => v / norm) };
+            localStorage.setItem("noahVoiceProfile", JSON.stringify(voiceProfile));
+            voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah!";
+          } else {
+            voiceStatus.textContent = "Too quiet — try calibrating again!";
+          }
+        }, 2100);
+      });
+    }
+
+    if (SpeechRec) {
+      const jpRec = new SpeechRec();
+      jpRec.continuous = true;
+      jpRec.interimResults = true;
+      jpRec.lang = "ja-JP";
+      jpRec.onresult = (e) => {
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript.toLowerCase();
+          if (t.includes("領域展開") || t.includes("りょういきてんかい") || t.includes("ryoiki") || t.includes("tenkai")) {
+            const liveVec = getVoiceVector();
+            if (matchesNoahVoice(liveVec)) {
+              kfcUntil = performance.now() + 5500;
+            } else if (voiceStatus) {
+              voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
+              setTimeout(() => { if (voiceProfile) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah"; }, 1800);
+            }
+            break;
+          }
+        }
+      };
+      jpRec.onend = () => { try { jpRec.start(); } catch (_) {} };
+      startBtn.addEventListener("click", () => { try { jpRec.start(); } catch (_) {} });
     }
 
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -561,6 +648,8 @@
       if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
       if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
+            if (now < kfcUntil) return { char: "Noah", title: "DOMAIN EXPANSION: KFC PARKING LOT", bg: "#dc2626", text: "#facc15", isDomain: true, kfc: true };
+
       if(!hs.length)return null;
 
       const clashRes = findDomainClash(hs, face);
@@ -1019,6 +1108,37 @@
             x: (speaker[33].x + speaker[133].x) / 2,
             y: (speaker[33].y + speaker[133].y) / 2
           };
+        }
+        if (isEnrolling) {
+          const v = getVoiceVector();
+          if (v) enrollSamples.push(v);
+        }
+
+        // Noah's Domain: KFC Parking Lot Visuals (Golden parking lines + falling crispy embers)
+        if (now < kfcUntil) {
+          ctx.save();
+          // Golden-yellow glowing parking lot stall lines at the bottom
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 5;
+          ctx.shadowColor = "#facc15";
+          ctx.shadowBlur = 16;
+          for (let i = 1; i <= 4; i++) {
+            const lx = (canvas.width / 5) * i;
+            ctx.beginPath();
+            ctx.moveTo(lx, canvas.height);
+            ctx.lineTo(lx + (lx - canvas.width / 2) * 0.25, canvas.height - 130);
+            ctx.stroke();
+          }
+          // Falling golden crispy sparks
+          for (let i = 0; i < 16; i++) {
+            const fx = ((i * 97 + now * 0.08) % canvas.width);
+            const fy = ((i * 53 + now * 0.22) % canvas.height);
+            ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#fb923c";
+            ctx.beginPath();
+            ctx.arc(fx, fy, 4 + (i % 3) * 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
         }
 
         if (performance.now() < personaUntil) {
