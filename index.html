@@ -122,11 +122,10 @@
       smoothLms = matched;
       return smoothLms;
     }
-
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.textContent="Status: 1/4 Requesting camera & mic...";
       try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
         audioCtx=new(window.AudioContext||window.webkitAudioContext)();
         analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
@@ -137,12 +136,13 @@
         const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
         statusText.textContent="Status: 4/4 Downloading 20-Hand & Face AI models...";
         [hl,fl]=await Promise.all([
-          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"GPU"},runningMode:"VIDEO",numHands:20,minHandDetectionConfidence:.4,minHandPresenceConfidence:.4,minTrackingConfidence:.5}),
-          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"GPU"},runningMode:"VIDEO",numFaces:4,minFaceDetectionConfidence:.35,minFacePresenceConfidence:.35,minTrackingConfidence:.45})
+          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:20,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.45}),
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"CPU"},runningMode:"VIDEO",numFaces:4,minFaceDetectionConfidence:.3,minFacePresenceConfidence:.3,minTrackingConfidence:.4})
         ]);
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
+
     const palmSize=h=>Math.max(0.04,dist(h[0],h[9]));
     const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.08&&dist(h[tip],h[mcp])>palmSize(h)*0.4;
     const isCurled=(h,tip,pip)=>dist(h[tip],h[0])<dist(h[pip],h[0])*1.08;
