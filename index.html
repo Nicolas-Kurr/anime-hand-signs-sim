@@ -25,11 +25,10 @@
     <div id="status">Status: Click "Start Camera & Mic" to begin</div>
     <div id="combo-bar">Fireball Combo: [1. Snake] → [2. Ram] → [3. Tiger] → [4. Blow into Mic]</div>
     <div id="mic-wrap"><div id="mic-fill"></div></div>
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:6px">
       <button id="enroll-btn" style="padding:5px 12px;font-size:.78rem;font-weight:bold;background:#dc2626;color:#fff;border:1px solid #facc15;border-radius:6px;cursor:pointer">🎙️ Calibrate Noah's Voice (2s)</button>
       <span id="voice-status" style="font-size:.75rem;color:#facc15">Voice Lock: Uncalibrated (Open)</span>
     </div>
-
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
       <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point Left/Right (Push palm to shoot • 2nd open palm + clap = <b>Hollow Nuke</b>)</div>
@@ -47,6 +46,7 @@
       <div>⚡ <b>Chidori:</b> Grab wrist with open hand</div>
       <div>🐸 <b>Summoning:</b> Open palm LOW (bottom) + 1 fist</div>
       <div>🔥 <b>Fireball:</b> Snake → Ram → Tiger → Blow</div>
+      <div>🍗 <b>Noah:</b> Say "Ryōiki Tenkai"</div>
     </div>
   </div>
   <div id="container">
@@ -58,7 +58,8 @@
     <div id="domain-banner"></div>
   </div>
   <script type="module">
-        const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+
+         const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
@@ -91,30 +92,14 @@
 
     let personaUntil = 0;
     let personaEye = { x: 0.5, y: 0.4 };
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
 
-    if (SpeechRec) {
-      const rec = new SpeechRec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = "en-US";
-      rec.onresult = (e) => {
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          const transcript = e.results[i][0].transcript.toLowerCase();
-          if (transcript.includes("persona")) {
-            personaUntil = performance.now() + 2600;
-            break;
-          }
-        }
-      };
-      rec.onend = () => { try { rec.start(); } catch (_) {} };
-      startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
-    }
-    // --- NOAH'S VOICE-LOCKED DOMAIN: KFC PARKING LOT ---
     let kfcUntil = 0;
     let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
     let isEnrolling = false;
     let enrollSamples = [];
+    let lastSpokenVec = null;
+    let lastSpokenTime = 0;
+
     const enrollBtn = document.getElementById("enroll-btn");
     const voiceStatus = document.getElementById("voice-status");
     if (voiceProfile && voiceStatus) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah";
@@ -130,19 +115,19 @@
         weightedSum += i * bins[i];
         vec.push(bins[i]);
       }
-      if (energy < 650) return null; // Silence / background hum
+      if (energy < 400) return null;
       const centroid = weightedSum / energy;
       const norm = Math.hypot(...vec) || 1;
       return { centroid, unit: vec.map(v => v / norm) };
     }
 
     function matchesNoahVoice(liveVec) {
-      if (!voiceProfile) return true; // Open until calibrated
+      if (!voiceProfile) return true;
       if (!liveVec) return false;
       let dot = 0;
       for (let i = 0; i < liveVec.unit.length; i++) dot += liveVec.unit[i] * voiceProfile.unit[i];
       const pitchDiff = Math.abs(liveVec.centroid - voiceProfile.centroid);
-      return dot > 0.84 && pitchDiff < 5.5;
+      return dot > 0.78 && pitchDiff < 7.0;
     }
 
     if (enrollBtn) {
@@ -151,11 +136,11 @@
         isEnrolling = true;
         enrollSamples = [];
         enrollBtn.disabled = true;
-        voiceStatus.textContent = "🎙️ Speak 'Ryōiki Tenkai' now (2s)...";
+        voiceStatus.textContent = "🎙️ Say 'Ryōiki Tenkai' normally now (2s)...";
         setTimeout(() => {
           isEnrolling = false;
           enrollBtn.disabled = false;
-          if (enrollSamples.length >= 4) {
+          if (enrollSamples.length >= 3) {
             const avgCentroid = enrollSamples.reduce((s, v) => s + v.centroid, 0) / enrollSamples.length;
             const avgUnit = enrollSamples[0].unit.map((_, idx) => enrollSamples.reduce((s, v) => s + v.unit[idx], 0) / enrollSamples.length);
             const norm = Math.hypot(...avgUnit) || 1;
@@ -163,34 +148,46 @@
             localStorage.setItem("noahVoiceProfile", JSON.stringify(voiceProfile));
             voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah!";
           } else {
-            voiceStatus.textContent = "Too quiet — try calibrating again!";
+            localStorage.removeItem("noahVoiceProfile");
+            voiceProfile = null;
+            voiceStatus.textContent = "Too quiet — Lock cleared (Open)";
           }
         }, 2100);
       });
     }
 
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec) {
-      const jpRec = new SpeechRec();
-      jpRec.continuous = true;
-      jpRec.interimResults = true;
-      jpRec.lang = "ja-JP";
-      jpRec.onresult = (e) => {
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = "en-US";
+      rec.onresult = (e) => {
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          const t = e.results[i][0].transcript.toLowerCase();
-          if (t.includes("領域展開") || t.includes("りょういきてんかい") || t.includes("ryoiki") || t.includes("tenkai")) {
-            const liveVec = getVoiceVector();
-            if (matchesNoahVoice(liveVec)) {
+          const transcript = e.results[i][0].transcript.toLowerCase();
+          if (transcript.includes("persona")) {
+            personaUntil = performance.now() + 2600;
+          }
+          if (
+            transcript.includes("領域展開") ||
+            transcript.includes("ryoiki") ||
+            transcript.includes("tenkai") ||
+            transcript.includes("domain expansion") ||
+            transcript.includes("royiki") ||
+            transcript.includes("rio iki")
+          ) {
+            const recentVec = (performance.now() - lastSpokenTime < 2000) ? lastSpokenVec : getVoiceVector();
+            if (matchesNoahVoice(recentVec)) {
               kfcUntil = performance.now() + 5500;
             } else if (voiceStatus) {
               voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
               setTimeout(() => { if (voiceProfile) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah"; }, 1800);
             }
-            break;
           }
         }
       };
-      jpRec.onend = () => { try { jpRec.start(); } catch (_) {} };
-      startBtn.addEventListener("click", () => { try { jpRec.start(); } catch (_) {} });
+      rec.onend = () => { try { rec.start(); } catch (_) {} };
+      startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
     }
 
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -252,6 +249,7 @@
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
+
     const palmSize=h=>Math.max(0.04,dist(h[0],h[9]));
     const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.08&&dist(h[tip],h[mcp])>palmSize(h)*0.4;
     const isCurled=(h,tip,pip)=>dist(h[tip],h[0])<dist(h[pip],h[0])*1.08;
@@ -962,7 +960,7 @@
           ctx.fillStyle=col;
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
-        if (now < fugaBlastUntil) {
+                if (now < fugaBlastUntil) {
           const pillarGrad = ctx.createRadialGradient(fugaBlastCenter.x, fugaBlastCenter.y, 20, fugaBlastCenter.x, fugaBlastCenter.y, 380);
           pillarGrad.addColorStop(0, "#ffffff");
           pillarGrad.addColorStop(0.25, "#fef08a");
@@ -1094,6 +1092,39 @@
           }
         }
 
+        const liveSnap = getVoiceVector();
+        if (liveSnap) {
+          lastSpokenVec = liveSnap;
+          lastSpokenTime = now;
+        }
+        if (isEnrolling) {
+          if (liveSnap) enrollSamples.push(liveSnap);
+        }
+
+        if (now < kfcUntil) {
+          ctx.save();
+          ctx.strokeStyle = "#facc15";
+          ctx.lineWidth = 5;
+          ctx.shadowColor = "#facc15";
+          ctx.shadowBlur = 16;
+          for (let i = 1; i <= 4; i++) {
+            const lx = (canvas.width / 5) * i;
+            ctx.beginPath();
+            ctx.moveTo(lx, canvas.height);
+            ctx.lineTo(lx + (lx - canvas.width / 2) * 0.25, canvas.height - 130);
+            ctx.stroke();
+          }
+          for (let i = 0; i < 16; i++) {
+            const fx = ((i * 97 + now * 0.08) % canvas.width);
+            const fy = ((i * 53 + now * 0.22) % canvas.height);
+            ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#fb923c";
+            ctx.beginPath();
+            ctx.arc(fx, fy, 4 + (i % 3) * 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
         if (faceRes.faceLandmarks && faceRes.faceLandmarks.length) {
           let speaker = faceRes.faceLandmarks[0];
           let maxMouth = -1;
@@ -1109,37 +1140,6 @@
             y: (speaker[33].y + speaker[133].y) / 2
           };
         }
-        if (isEnrolling) {
-          const v = getVoiceVector();
-          if (v) enrollSamples.push(v);
-        }
-
-        // Noah's Domain: KFC Parking Lot Visuals (Golden parking lines + falling crispy embers)
-        if (now < kfcUntil) {
-          ctx.save();
-          // Golden-yellow glowing parking lot stall lines at the bottom
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 5;
-          ctx.shadowColor = "#facc15";
-          ctx.shadowBlur = 16;
-          for (let i = 1; i <= 4; i++) {
-            const lx = (canvas.width / 5) * i;
-            ctx.beginPath();
-            ctx.moveTo(lx, canvas.height);
-            ctx.lineTo(lx + (lx - canvas.width / 2) * 0.25, canvas.height - 130);
-            ctx.stroke();
-          }
-          // Falling golden crispy sparks
-          for (let i = 0; i < 16; i++) {
-            const fx = ((i * 97 + now * 0.08) % canvas.width);
-            const fy = ((i * 53 + now * 0.22) % canvas.height);
-            ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#fb923c";
-            ctx.beginPath();
-            ctx.arc(fx, fy, 4 + (i % 3) * 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
 
         if (performance.now() < personaUntil) {
           drawPersonaCutIn(personaEye.x, personaEye.y, performance.now());
@@ -1152,4 +1152,3 @@
   </script>
 </body>
 </html>
-
