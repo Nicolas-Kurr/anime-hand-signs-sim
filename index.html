@@ -27,8 +27,9 @@
     <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point 1 or 2 hands Left/Right (Push palm to shoot • 2nd open palm + clap = <b>Hollow Nuke</b>)</div>
+      <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> 1 or 2 hands point (Push palm to shoot • 2nd open palm + clap = <b>Hollow Nuke</b>)</div>
       <div>⛩️ <b>Sukuna:</b> Middle & ring up high</div>
+      <div>🏹🔥 <b>Fuga (Open):</b> Draw bow (1 open palm + 1 fist wide apart) → Open both palms to fire</div>
       <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch)</div>
       <div>💍 <b>Yuta:</b> Hands close, both index up & apart</div>
       <div>🎰 <b>Hakari:</b> OK sign + open hand</div>
@@ -52,7 +53,7 @@
     <div id="domain-banner"></div>
   </div>
   <script type="module">
-    const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+        const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
@@ -74,6 +75,13 @@
     let nukeCenter = { x: 340, y: 250 };
     let shockwave = null;
     let prevPalmSize = 0;
+
+    // Fuga (Divine Flame Arrow) state
+    let fugaBow = null;       // { fx, fy, bx, by, lastT }
+    let fugaArrow = null;     // { x, y, vx, vy, angle, start, dur }
+    let fugaBlastUntil = 0;
+    let fugaBlastCenter = { x: 340, y: 250 };
+
     let smoothLms = [];
     let handMissFrames = 0;
 
@@ -221,8 +229,7 @@
         }
       }
     }
-
-        function startFusion(bx, by, rx, ry, now) {
+    function startFusion(bx, by, rx, ry, now) {
       const sep = Math.hypot(bx - rx, by - ry);
       const startBx = sep < 110 ? Math.min(canvas.width - 55, rx + 130) : bx;
       fusion = {
@@ -353,6 +360,75 @@
 
       return null;
     }
+
+    function processFuga(hs, now) {
+      // 1. Active Thermal Explosion after Fuga arrow lands
+      if (now < fugaBlastUntil) {
+        return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+      }
+
+      // 2. Active Flying Flame Arrow
+      if (fugaArrow) {
+        if (now - fugaArrow.start < fugaArrow.dur) {
+          return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+        } else {
+          fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
+          fugaBlastUntil = now + 3800;
+          shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
+          fugaArrow = null;
+          return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+        }
+      }
+
+      // Expire un-fired bow if hands drop for > 1.2s
+      if (fugaBow && now - fugaBow.lastT > 1200) {
+        fugaBow = null;
+      }
+
+      // 3. Two-Hand Bow Draw & Release
+      if (hs.length === 2) {
+        const [a, b] = hs;
+        const handDist = dist(a[9], b[9]);
+
+        // Release Trigger: Bow was drawn, and now BOTH hands open up!
+        if (fugaBow && isOpen(a) && isOpen(b) && handDist > 0.22) {
+          const angle = Math.atan2(fugaBow.fy - fugaBow.by, fugaBow.fx - fugaBow.bx);
+          const endX = Math.max(60, Math.min(canvas.width - 60, fugaBow.fx + Math.cos(angle) * 520));
+          const endY = Math.max(60, Math.min(canvas.height - 60, fugaBow.fy + Math.sin(angle) * 520));
+          fugaArrow = {
+            x: fugaBow.fx,
+            y: fugaBow.fy,
+            endX: endX,
+            endY: endY,
+            angle: angle,
+            start: now,
+            dur: 340
+          };
+          fugaBow = null;
+          return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+        }
+
+        // Draw Bow Trigger: 1 Open Palm (front) + 1 Fist/Pinch (back) wide apart (dist > 0.24)
+        // Note: Open palm must be higher than waist (y <= 0.62) so it doesn't clash with Summoning Jutsu
+        const aBow = isOpen(a) && a[9].y <= 0.62 && (isFist(b) || isOk(b));
+        const bBow = isOpen(b) && b[9].y <= 0.62 && (isFist(a) || isOk(a));
+
+        if ((aBow || bBow) && handDist > 0.24) {
+          const front = aBow ? a : b;
+          const back = aBow ? b : a;
+          fugaBow = {
+            fx: front[9].x * canvas.width,
+            fy: front[9].y * canvas.height,
+            bx: back[9].x * canvas.width,
+            by: back[9].y * canvas.height,
+            lastT: now
+          };
+          return { char: "Ryomen Sukuna", title: "■ FUGA... (RELEASE PALMS TO FIRE)", bg: "#ea580c", text: "#ffffff" };
+        }
+      }
+
+      return null;
+    }
     function detectOneHand(h) {
       if (isPeace(h)) {
         if (dist(h[8], h[12]) < palmSize(h) * 0.42) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
@@ -391,6 +467,9 @@
       const now = performance.now();
       const gojoRes = processGojoTechniques(hs, now);
       if (gojoRes) return gojoRes;
+
+      const fugaRes = processFuga(hs, now);
+      if (fugaRes) return fugaRes;
 
       if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
       if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
@@ -458,6 +537,60 @@
       drawOrb(px, py, radius, "#c084fc", "#7e22ce", 4);
     }
 
+    function drawFlameArrow(x1, y1, x2, y2, scale = 1) {
+      ctx.save();
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const len = Math.max(90, Math.hypot(x2 - x1, y2 - y1)) * scale;
+
+      ctx.translate(x1, y1);
+      ctx.rotate(angle);
+
+      // Outer flame aura shaft
+      const grad = ctx.createLinearGradient(0, 0, len, 0);
+      grad.addColorStop(0, "#ef4444");
+      grad.addColorStop(0.5, "#f97316");
+      grad.addColorStop(1, "#fef08a");
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 14 * scale;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#ea580c";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len, 0);
+      ctx.stroke();
+
+      // White-hot inner core
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 5 * scale;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(len, 0);
+      ctx.stroke();
+
+      // Blazing arrowhead
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.moveTo(len + 26 * scale, 0);
+      ctx.lineTo(len - 14 * scale, -18 * scale);
+      ctx.lineTo(len - 4 * scale, 0);
+      ctx.lineTo(len - 14 * scale, 18 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      // Flickering flame embers along the arrow
+      for (let i = 0; i < 6; i++) {
+        const ex = Math.random() * len;
+        const ey = (Math.random() - 0.5) * 34 * scale;
+        ctx.fillStyle = Math.random() > 0.5 ? "#facc15" : "#fb923c";
+        ctx.beginPath();
+        ctx.arc(ex, ey, (2 + Math.random() * 4) * scale, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     function drawLightningArc(x1, y1, x2, y2, color) {
       ctx.save();
       ctx.strokeStyle = color;
@@ -487,33 +620,33 @@
         const face=faceRes.faceLandmarks&&faceRes.faceLandmarks.length?faceRes.faceLandmarks[0]:null;
         const lms=smoothLandmarks(res.landmarks);
 
-        const gojoActive = fusion || launchedPurple || now < purpleUntil || now < nukeUntil || (blueOrb && now <= blueOrb.until);
+        const specialActive = fusion || launchedPurple || fugaBow || fugaArrow || now < purpleUntil || now < nukeUntil || now < fugaBlastUntil || (blueOrb && now <= blueOrb.until);
 
         if(lms.length===2){twoHandLock=true;oneHandHold=0;lastHands=lms;}
         else if(lms.length===1){
           if(twoHandLock){
-            if(detectOneHand(lms[0]) || gojoActive){oneHandHold++;if(oneHandHold>=5){twoHandLock=false;oneHandHold=0;}}
+            if(detectOneHand(lms[0]) || specialActive){oneHandHold++;if(oneHandHold>=5){twoHandLock=false;oneHandHold=0;}}
             else oneHandHold=0;
           }
         }else{twoHandLock=false;oneHandHold=0;}
 
-        const displayHands=(twoHandLock&&lms.length===1&&lastHands.length===2&&!gojoActive)?lastHands:lms;
+        const displayHands=(twoHandLock&&lms.length===1&&lastHands.length===2&&!specialActive)?lastHands:lms;
         statusText.textContent=`Status: Ready! Hands: ${twoHandLock?2:lms.length} | Face: ${face?"Tracked":"None"}`;
         updateCombo(lms);
         updateFnafCombo(lms,face);
         updateJackpotPump(lms);
 
         const raw=detect(lms,face),rn=raw?raw.title:"";
-        const instantGojo = raw && raw.char === "Satoru Gojo";
+        const instantSpecial = raw && (raw.char === "Satoru Gojo" || rn.includes("FUGA"));
         if(rn){
           miss=0;
           if(rn===cand){
             hold++;
-            if(hold>=2||raw.fire||instantGojo||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!") act=raw;
+            if(hold>=2||raw.fire||instantSpecial||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!") act=raw;
           }else{
             cand=rn;
             hold=1;
-            if(instantGojo) act=raw;
+            if(instantSpecial) act=raw;
           }
         }else{
           miss++;
@@ -525,8 +658,8 @@
         }else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
 
         ctx.save();
-        if (now < nukeUntil) {
-          const shake = Math.max(0, 14 * (1 - (now - (nukeUntil - 4800)) / 4800));
+        if (now < nukeUntil || now < fugaBlastUntil) {
+          const shake = 12;
           ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
         }
 
@@ -555,6 +688,29 @@
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
 
+        // --- FUGA (DIVINE FLAME) VISUALS ---
+        if (now < fugaBlastUntil) {
+          const pillarGrad = ctx.createRadialGradient(fugaBlastCenter.x, fugaBlastCenter.y, 15, fugaBlastCenter.x, fugaBlastCenter.y, 260);
+          pillarGrad.addColorStop(0, "#ffffff");
+          pillarGrad.addColorStop(0.25, "#fef08a");
+          pillarGrad.addColorStop(0.6, "#f97316cc");
+          pillarGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
+          ctx.fillStyle = pillarGrad;
+          ctx.beginPath();
+          ctx.arc(fugaBlastCenter.x, fugaBlastCenter.y, 260 + Math.sin(now * 0.04) * 18, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (fugaArrow) {
+          const ft = Math.min(1, (now - fugaArrow.start) / fugaArrow.dur);
+          const curX = fugaArrow.x + (fugaArrow.endX - fugaArrow.x) * ft;
+          const curY = fugaArrow.y + (fugaArrow.endY - fugaArrow.y) * ft;
+          drawFlameArrow(curX - Math.cos(fugaArrow.angle) * 110, curY - Math.sin(fugaArrow.angle) * 110, curX, curY, 1.35);
+        } else if (fugaBow) {
+          drawOrb(fugaBow.fx, fugaBow.fy, 34, "#fef08a", "#ea580c", 4);
+          drawOrb(fugaBow.bx, fugaBow.by, 22, "#fb923c", "#dc2626", 3);
+          drawFlameArrow(fugaBow.bx, fugaBow.by, fugaBow.fx, fugaBow.fy, 1.05);
+        }
+
+        // --- GOJO VISUALS ---
         if (now < nukeUntil) {
           const elapsed = now - (nukeUntil - 4800);
           const grow = Math.min(1, elapsed / 450);
@@ -644,18 +800,21 @@
           }
         }
 
+        // Impact Shockwave Ring & Screen Flash
         if (shockwave) {
           const st = (now - shockwave.start) / shockwave.dur;
           if (st >= 1) {
             shockwave = null;
           } else {
             ctx.save();
+            const flashCol = shockwave.fire ? "254, 240, 138" : "243, 232, 255";
+            const ringCol = shockwave.fire ? "251, 146, 60" : "216, 180, 254";
             if (st < 0.25) {
-              ctx.fillStyle = `rgba(243, 232, 255, ${(0.25 - st) * (shockwave.mega ? 3.5 : 2.4)})`;
+              ctx.fillStyle = `rgba(${flashCol}, ${(0.25 - st) * (shockwave.mega ? 3.5 : 2.4)})`;
               ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
             const ringR = 25 + st * (shockwave.mega ? 420 : 240);
-            ctx.strokeStyle = `rgba(216, 180, 254, ${1 - st})`;
+            ctx.strokeStyle = `rgba(${ringCol}, ${1 - st})`;
             ctx.lineWidth = (1 - st) * (shockwave.mega ? 22 : 14);
             ctx.beginPath();
             ctx.arc(shockwave.x, shockwave.y, ringR, 0, Math.PI * 2);
@@ -672,4 +831,3 @@
 </body>
 </html>
 
-    
