@@ -67,7 +67,7 @@
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
     const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d");
     const statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micWrap=document.getElementById("mic-wrap"),micFill=document.getElementById("mic-fill");
-    const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
+    const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),=document.getElementById("start-btn");
     let hl,fl,audioCtx,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
     let fnafStep=0,fnafT=0,fnafUntil=0;
 
