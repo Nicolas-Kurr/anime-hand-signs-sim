@@ -206,14 +206,14 @@
     function smoothLandmarks(rawLms) {
       if (!rawLms || !rawLms.length) {
         handMissFrames++;
-        if (handMissFrames > 3) smoothLms = [];
+        if (handMissFrames > 4) smoothLms = [];
         return smoothLms;
       }
       handMissFrames = 0;
 
       const usedPrev = new Set();
       const matched = rawLms.map(hand => {
-        let bestIdx = -1, bestD = 0.22;
+        let bestIdx = -1, bestD = 0.55; // Wider match radius so fast swipes never lose lock
         smoothLms.forEach((prev, idx) => {
           if (usedPrev.has(idx)) return;
           const d = dist(hand[0], prev[0]);
@@ -226,7 +226,8 @@
         return hand.map((pt, pIdx) => {
           const prevPt = bestPrev[pIdx];
           const speed = Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
-          const alpha = Math.min(0.88, Math.max(0.28, speed * 9.5));
+          // Instant response during fast hand movement, smooth damping when still
+          const alpha = speed > 0.035 ? 0.96 : Math.min(0.85, Math.max(0.38, speed * 14));
           return {
             x: prevPt.x + alpha * (pt.x - prevPt.x),
             y: prevPt.y + alpha * (pt.y - prevPt.y),
@@ -242,7 +243,7 @@
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.textContent="Status: 1/4 Requesting camera & mic...";
       try{
-        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
+        const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:60}},audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}});
         video.srcObject=s;video.muted=true;await new Promise(r=>video.onloadedmetadata=r);video.play();
         audioCtx=new(window.AudioContext||window.webkitAudioContext)();
         analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
@@ -251,14 +252,15 @@
         const{HandLandmarker,FaceLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
         statusText.textContent="Status: 3/4 Loading WASM engine...";
         const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        statusText.textContent="Status: 4/4 Downloading 20-Hand & Face AI models...";
+        statusText.textContent="Status: 4/4 Downloading Hand & Face AI models...";
         [hl,fl]=await Promise.all([
-          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:20,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.45}),
-          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"CPU"},runningMode:"VIDEO",numFaces:4,minFaceDetectionConfidence:.3,minFacePresenceConfidence:.3,minTrackingConfidence:.4})
+          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:6,minHandDetectionConfidence:.30,minHandPresenceConfidence:.30,minTrackingConfidence:.25}),
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"CPU"},runningMode:"VIDEO",numFaces:3,minFaceDetectionConfidence:.30,minFacePresenceConfidence:.30,minTrackingConfidence:.30})
         ]);
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
+
     const palmSize=h=>Math.max(0.04,dist(h[0],h[9]));
     const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.08&&dist(h[tip],h[mcp])>palmSize(h)*0.4;
     const isStrictlyStraight=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.16&&dist(h[tip],h[mcp])>palmSize(h)*0.55;
@@ -840,18 +842,19 @@
 
       return null;
     }
-    function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
+       function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
       ctx.save();
       const r = Math.max(4, radius + Math.sin(performance.now() * 0.015) * pulse);
-      const grad = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
+      const grad = ctx.createRadialGradient(x, y, r * 0.08, x, y, r);
       grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.32, innerColor);
-      grad.addColorStop(0.75, outerColor + "aa");
+      grad.addColorStop(0.28, innerColor);
+      grad.addColorStop(0.68, outerColor);
+      grad.addColorStop(0.9, outerColor + "66");
       grad.addColorStop(1, "rgba(0, 0, 0, 0)");
 
       ctx.fillStyle = grad;
       ctx.shadowColor = outerColor;
-      ctx.shadowBlur = r * 1.1;
+      ctx.shadowBlur = Math.min(48, r * 0.55); // Clamped blur so massive Hollow Nuke renders solid at 60fps
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -859,21 +862,25 @@
     }
 
     function drawPurpleAura(px, py, radius, now) {
+      // 1. Solid outer Hollow Purple sphere
+      drawOrb(px, py, radius, "#d8b4fe", "#6b21a8", 3);
+      // 2. Dense inner violet-white core so the nuke never looks hollow or faded
+      drawOrb(px, py, radius * 0.58, "#ffffff", "#9333ea", 2);
+
       ctx.save();
-      ctx.strokeStyle = "rgba(216, 180, 254, 0.72)";
-      ctx.lineWidth = Math.max(3, radius * 0.04);
+      ctx.strokeStyle = "rgba(243, 232, 255, 0.8)";
+      ctx.lineWidth = Math.max(3, radius * 0.035);
       ctx.beginPath();
-      ctx.arc(px, py, radius * 1.14 + Math.sin(now * 0.012) * 4, 0, Math.PI * 2);
+      ctx.arc(px, py, radius * 1.08 + Math.sin(now * 0.012) * 4, 0, Math.PI * 2);
       ctx.stroke();
 
       for (let i = 0; i < 8; i++) {
         const ang = now * 0.006 + (i * Math.PI * 2) / 8;
-        const ox = px + Math.cos(ang) * (radius * 1.16);
-        const oy = py + Math.sin(ang) * (radius * 1.16);
-        drawOrb(ox, oy, radius * 0.12, "#f5d0fe", "#a855f7");
+        const ox = px + Math.cos(ang) * (radius * 1.12);
+        const oy = py + Math.sin(ang) * (radius * 1.12);
+        drawOrb(ox, oy, Math.min(26, radius * 0.11), "#f5d0fe", "#a855f7");
       }
       ctx.restore();
-      drawOrb(px, py, radius, "#c084fc", "#7e22ce", 3);
     }
 
     function drawFlameArrow(x1, y1, x2, y2, scale = 1) {
@@ -1106,6 +1113,7 @@
 
       ctx.restore();
     }
+
     async function predict(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
       if(video.currentTime!==lastT){
