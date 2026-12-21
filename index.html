@@ -13,7 +13,7 @@
     #mic-wrap{display:none;width:280px;height:10px;background:rgba(255,255,255,.15);border-radius:99px;overflow:hidden;margin-bottom:6px;border:1px solid rgba(255,255,255,.25)}
     #mic-fill{height:100%;width:0%;background:linear-gradient(90deg,#facc15,#f97316,#ef4444);transition:width .05s linear}
     #start-btn{z-index:20;padding:18px 36px;font-size:1.25rem;font-weight:bold;background:#00f0ff;color:#000;border:none;border-radius:10px;cursor:pointer}
-    .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:.71rem;background:rgba(0,0,0,.5);padding:7px 12px;border-radius:8px}
+    .signs{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;font-size:.72rem;background:rgba(0,0,0,.5);padding:7px 12px;border-radius:8px}
     #char-tag{position:absolute;top:14px;left:16px;z-index:15;font-size:1.15rem;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;background:rgba(0,0,0,.6);padding:6px 14px;border-radius:8px;display:none;pointer-events:none}
     #freddy-box{position:absolute;bottom:14px;right:14px;z-index:15;display:flex;gap:6px;pointer-events:none}
     #domain-banner{position:absolute;bottom:20px;width:100%;text-align:center;font-size:2rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;pointer-events:none;text-shadow:0 3px 14px rgba(0,0,0,.85)}
@@ -21,7 +21,7 @@
 </head>
 <body>
   <div id="ui">
-    <h2>JJK Domain Expansion & Jutsu (Ultimate Edition)</h2>
+    <h2>JJK Domain Expansion & Jutsu (Full Anime Edition)</h2>
     <div id="status">Status: Click "Start Camera & Mic" to begin</div>
     <div id="combo-bar">Fireball Combo: [1. Snake] → [2. Ram] → [3. Tiger] → [4. Blow into Mic]</div>
     <div id="mic-wrap"><div id="mic-fill"></div></div>
@@ -30,15 +30,25 @@
       <span id="voice-status" style="font-size:.75rem;color:#facc15">Voice Lock: Uncalibrated (Open)</span>
     </div>
     <div class="signs">
-      <div>🤞 <b>Gojo:</b> Hold middle + index</div>
-      <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point Left/Right (Spin finger = <b>Hollow Nuke</b>)</div>
-      <div>⛩️ <b>Sukuna:</b> Middle & ring up</div>
-      <div>🗡️ <b>Cleave (5x):</b> Swipe 2 fingers together</div>
-      <div>🏹🔥 <b>Fuga:</b> Clasp hands → Pull apart</div>
-      <div>👏 <b>Boogie Woogie:</b> Clap hands to swap sides</div>
-      <div>👊⚡ <b>Punch:</b> Divergent Fist / <b>Black Flash</b></div>
-      <div>🐺 <b>Megumi</b> • 💍 <b>Yuta</b> • 🎰 <b>Hakari</b> • 🌋 <b>Jogo</b> • 👊 <b>Yuji</b> • 👐 <b>Mahito</b> • 🌊 <b>Dagon</b> • 🖕 <b>Sybau Gng</b></div>
-      <div>🗣️ <b>Voice:</b> "Domain Expansion" • "Infinity" • "Za Warudo" • "Persona" • "Snap"</div>
+      <div>🤞 <b>Gojo:</b> Hold middle + index together</div>
+      <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point Left/Right (Spin finger on Purple = <b>Imaginary Nuke</b>)</div>
+      <div>♾️ <b>Infinity:</b> Say "Infinity" (Six Eyes + Blue Aura)</div>
+      <div>⛩️ <b>Sukuna:</b> Middle & ring up high</div>
+      <div>🗡️ <b>Cleave (5x):</b> Swipe 2 fingers across air</div>
+      <div>🏹🔥 <b>Fuga:</b> Clasp hands → Pull wide apart</div>
+      <div>👏 <b>Boogie Woogie:</b> Clap both palms together</div>
+      <div>⏱️ <b>Za Warudo:</b> Say "Za Warudo" or "Time Stop"</div>
+      <div>🎭 <b>Persona 5:</b> Say "Persona"</div>
+      <div>📸 <b>Screenshot:</b> Say "Snap"</div>
+      <div>👊⚡ <b>Punch Forward:</b> Divergent Fist (80%) / <b>Black Flash</b> (20% → 50% after Yuji Domain)</div>
+      <div>🐺 <b>Megumi:</b> 2 index up, thumbs close</div>
+      <div>💍 <b>Yuta:</b> 2 index up, hands close</div>
+      <div>🎰 <b>Hakari:</b> Tight OK sign + open hand</div>
+      <div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
+      <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div>
+      <div>👐 <b>Mahito:</b> Double thumbs-up fists</div>
+      <div>🌊 <b>Dagon:</b> 1-hand Shaka</div>
+      <div>🍗 <b>Noah:</b> Say "Domain Expansion"</div>
     </div>
   </div>
   <div id="container">
@@ -57,69 +67,62 @@
     const video=document.getElementById("webcam"),canvas=document.getElementById("output_canvas"),ctx=canvas.getContext("2d");
     const statusText=document.getElementById("status"),comboBar=document.getElementById("combo-bar"),micWrap=document.getElementById("mic-wrap"),micFill=document.getElementById("mic-fill");
     const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
-
-    // Offscreen low-res canvas for zero-lag Infinity object/person edge aura
-    const edgeCanvas = document.createElement("canvas");
-    edgeCanvas.width = 160;
-    edgeCanvas.height = 104;
-    const edgeCtx = edgeCanvas.getContext("2d", { willReadFrequently: true });
-
     let hl,fl,audioCtx,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
     let fnafStep=0,fnafT=0,fnafUntil=0;
 
-    function playSynthSfx(type) {
-      if (!audioCtx) return;
-      try {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        if (type === "CLAP") {
-          osc.type = "triangle";
-          osc.frequency.setValueAtTime(520, now);
-          osc.frequency.exponentialRampToValueAtTime(90, now + 0.12);
-          gain.gain.setValueAtTime(0.45, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.13);
-          osc.start(now); osc.stop(now + 0.14);
-        } else if (type === "ZAWARUDO") {
-          osc.type = "sawtooth";
-          osc.frequency.setValueAtTime(140, now);
-          osc.frequency.exponentialRampToValueAtTime(36, now + 0.85);
-          gain.gain.setValueAtTime(0.4, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
-          osc.start(now); osc.stop(now + 0.92);
-        } else if (type === "SNAP") {
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(1200, now);
-          osc.frequency.exponentialRampToValueAtTime(300, now + 0.08);
-          gain.gain.setValueAtTime(0.3, now);
-          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
-          osc.start(now); osc.stop(now + 0.1);
-        }
-      } catch (_) {}
-    }
-    let blueOrb = null, redOrb = null, fusion = null, purpleUntil = 0;
-    let purplePos = { x: 560, y: 360 }, purpleSpinAccum = 0, purplePrevAngle = null;
-    let launchedPurple = null, nukeUntil = 0, nukeStart = 0, nukeCenter = { x: 560, y: 360 };
-    let shockwave = null, prevPalmSize = 0, blueDirHold = 0, redDirHold = 0, ivHoldFrames = 0;
-
-    let fugaClaspT = 0, fugaBow = null, fugaArrow = null, fugaBlastUntil = 0, fugaBlastCenter = { x: 560, y: 360 };
-    let cleavePrevTip = null, cleaveSlashes = [], cleaveUntil = 0, cleaveComboCount = 0, lastCleaveTime = 0;
-
-    let yujiDomainUnlocked = false, prevFistPalm = 0, fistCooldownUntil = 0, punchEffect = null;
-    let smoothLms = [], handMissFrames = 0;
-
-    // Voice & Special Modes: Persona, Za Warudo, Infinity, Boogie Woogie, Snap Screenshot
-    let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
-    let zaWarudoUntil = 0, zaWarudoStart = 0;
+    // Gojo Blue / Red / Imaginary Purple / Spin-to-Nuke & Infinity state
+    let blueOrb = null;
+    let redOrb = null;
+    let fusion = null;
+    let purpleUntil = 0;
+    let purplePos = { x: 560, y: 360 };
+    let purpleSpinAccum = 0;
+    let purplePrevAngle = null;
+    let launchedPurple = null;
+    let nukeUntil = 0;
+    let nukeStart = 0;
+    let nukeCenter = { x: 560, y: 360 };
+    let shockwave = null;
+    let prevPalmSize = 0;
+    let blueDirHold = 0;
+    let redDirHold = 0;
+    let ivHoldFrames = 0;
     let infinityUntil = 0;
-    let snapFlashUntil = 0, lastSnapTime = 0;
-    let boogieSwapped = false, boogieFlashUntil = 0, boogieCooldownUntil = 0, handsWereApart = false;
+
+    // Sukuna Manga Fuga & Persistent 5-Hit Cleave Combo state
+    let fugaClaspT = 0;
+    let fugaBow = null;
+    let fugaArrow = null;
+    let fugaBlastUntil = 0;
+    let fugaBlastCenter = { x: 560, y: 360 };
+    let cleavePrevTip = null;
+    let cleaveSlashes = [];
+    let cleaveUntil = 0;
+    let cleaveComboCount = 0;
+    let lastCleaveTime = 0;
+
+    // Yuji Punch, Todo Boogie Woogie & Dio Za Warudo state
+    let yujiDomainUnlocked = false;
+    let prevFistPalm = 0;
+    let fistCooldownUntil = 0;
+    let punchEffect = null;
+    let boogieUntil = 0;
+    let boogieCooldown = 0;
+    let zaWarudoUntil = 0;
+    let pendingSnap = false;
+
+    let smoothLms = [];
+    let handMissFrames = 0;
+
+    let personaUntil = 0;
+    let personaEye = { x: 0.5, y: 0.4 };
 
     let kfcUntil = 0;
     let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
-    let isEnrolling = false, enrollSamples = [], lastSpokenVec = null, lastSpokenTime = 0;
+    let isEnrolling = false;
+    let enrollSamples = [];
+    let lastSpokenVec = null;
+    let lastSpokenTime = 0;
 
     const enrollBtn = document.getElementById("enroll-btn");
     const voiceStatus = document.getElementById("voice-status");
@@ -131,7 +134,11 @@
       analyser.getByteFrequencyData(bins);
       let energy = 0, weightedSum = 0;
       const vec = [];
-      for (let i = 2; i < 42; i++) { energy += bins[i]; weightedSum += i * bins[i]; vec.push(bins[i]); }
+      for (let i = 2; i < 42; i++) {
+        energy += bins[i];
+        weightedSum += i * bins[i];
+        vec.push(bins[i]);
+      }
       if (energy < 350) return null;
       const centroid = weightedSum / energy;
       const norm = Math.hypot(...vec) || 1;
@@ -139,19 +146,24 @@
     }
 
     function matchesNoahVoice(liveVec) {
-      if (!voiceProfile || !liveVec) return true;
+      if (!voiceProfile) return true;
+      if (!liveVec) return true;
       let dot = 0;
       for (let i = 0; i < liveVec.unit.length; i++) dot += liveVec.unit[i] * voiceProfile.unit[i];
-      return dot > 0.72 && Math.abs(liveVec.centroid - voiceProfile.centroid) < 8.5;
+      const pitchDiff = Math.abs(liveVec.centroid - voiceProfile.centroid);
+      return dot > 0.72 && pitchDiff < 8.5;
     }
 
     if (enrollBtn) {
       enrollBtn.addEventListener("click", () => {
         if (!analyser) { voiceStatus.textContent = "Start Camera & Mic first!"; return; }
-        isEnrolling = true; enrollSamples = []; enrollBtn.disabled = true;
+        isEnrolling = true;
+        enrollSamples = [];
+        enrollBtn.disabled = true;
         voiceStatus.textContent = "🎙️ Say 'Domain Expansion' normally now (2s)...";
         setTimeout(() => {
-          isEnrolling = false; enrollBtn.disabled = false;
+          isEnrolling = false;
+          enrollBtn.disabled = false;
           if (enrollSamples.length >= 3) {
             const avgCentroid = enrollSamples.reduce((s, v) => s + v.centroid, 0) / enrollSamples.length;
             const avgUnit = enrollSamples[0].unit.map((_, idx) => enrollSamples.reduce((s, v) => s + v.unit[idx], 0) / enrollSamples.length);
@@ -160,77 +172,58 @@
             localStorage.setItem("noahVoiceProfile", JSON.stringify(voiceProfile));
             voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah!";
           } else {
-            localStorage.removeItem("noahVoiceProfile"); voiceProfile = null;
+            localStorage.removeItem("noahVoiceProfile");
+            voiceProfile = null;
             voiceStatus.textContent = "Voice Lock: 🔓 Cleared (Open)";
           }
         }, 2100);
       });
     }
-    function takeScreenshot() {
-      if (!video.videoWidth) return;
-      const snapCanvas = document.createElement("canvas");
-      snapCanvas.width = canvas.width;
-      snapCanvas.height = canvas.height;
-      const sCtx = snapCanvas.getContext("2d");
-      sCtx.translate(snapCanvas.width, 0);
-      sCtx.scale(-1, 1);
-      sCtx.drawImage(video, 0, 0, snapCanvas.width, snapCanvas.height);
-      sCtx.drawImage(canvas, 0, 0);
-      const link = document.createElement("a");
-      link.download = `jjk-jutsu-${Date.now()}.png`;
-      link.href = snapCanvas.toDataURL("image/png");
-      link.click();
-      snapFlashUntil = performance.now() + 280;
-      playSynthSfx("SNAP");
-    }
-
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec) {
       const rec = new SpeechRec();
       rec.continuous = true;
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
       rec.lang = "en-US";
       rec.onresult = (e) => {
         const now = performance.now();
         for (let i = e.resultIndex; i < e.results.length; i++) {
-          for (let alt = 0; alt < e.results[i].length; alt++) {
-            const transcript = e.results[i][alt].transcript.toLowerCase().trim();
-            if (alt === 0 && voiceStatus && !isEnrolling) {
-              const lockTag = voiceProfile ? "🔒" : "🔓";
-              voiceStatus.textContent = `${lockTag} Heard: "${transcript}"`;
-            }
-            if (transcript.includes("persona")) {
-              personaUntil = now + 2600;
-            }
-            if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) {
-              if (now > zaWarudoUntil) { zaWarudoStart = now; playSynthSfx("ZAWARUDO"); }
-              zaWarudoUntil = now + 4200;
-            }
-            if (transcript.includes("infinity")) {
-              infinityUntil = now + 6500;
-            }
-            if (transcript.includes("snap") && now - lastSnapTime > 1500) {
-              lastSnapTime = now;
-              takeScreenshot();
-            }
-            if (transcript.includes("domain expansion")) {
-              const recentVec = (now - lastSpokenTime < 2500) ? lastSpokenVec : getVoiceVector();
-              if (matchesNoahVoice(recentVec)) {
-                kfcUntil = now + 5500;
-              } else if (voiceStatus) {
-                voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
-              }
+          const transcript = e.results[i][0].transcript.toLowerCase().trim();
+          if (voiceStatus && !isEnrolling) {
+            const lockTag = voiceProfile ? "🔒" : "🔓";
+            voiceStatus.textContent = `${lockTag} Heard: "${transcript}"`;
+          }
+          if (transcript.includes("persona")) {
+            personaUntil = now + 2600;
+          }
+          if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) {
+            zaWarudoUntil = now + 4200;
+          }
+          if (transcript.includes("infinity")) {
+            infinityUntil = now + 6500;
+          }
+          if (transcript.includes("snap")) {
+            pendingSnap = true;
+          }
+          if (transcript.includes("domain expansion")) {
+            const recentVec = (now - lastSpokenTime < 2500) ? lastSpokenVec : getVoiceVector();
+            if (matchesNoahVoice(recentVec)) {
+              kfcUntil = now + 5500;
+            } else if (voiceStatus) {
+              voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
             }
           }
         }
       };
-      rec.onerror = (err) => { if (voiceStatus) voiceStatus.textContent = `Mic Speech Err: ${err.error}`; };
+      rec.onerror = (err) => {
+        if (voiceStatus) voiceStatus.textContent = `Mic Speech Err: ${err.error}`;
+      };
       rec.onend = () => { try { rec.start(); } catch (_) {} };
       startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
     } else if (voiceStatus) {
       voiceStatus.textContent = "⚠️ Browser doesn't support SpeechRecognition (Use Chrome/Edge)";
     }
+
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
@@ -286,11 +279,14 @@
 
         const createModels = async (delegate) => Promise.all([
           HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate},runningMode:"VIDEO",numHands:4,minHandDetectionConfidence:.30,minHandPresenceConfidence:.30,minTrackingConfidence:.22}),
-          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate},runningMode:"VIDEO",numFaces:3,minFaceDetectionConfidence:.30,minFacePresenceConfidence:.30,minTrackingConfidence:.30})
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate},runningMode:"VIDEO",numFaces:2,minFaceDetectionConfidence:.30,minFacePresenceConfidence:.30,minTrackingConfidence:.30})
         ]);
 
-        try { [hl, fl] = await createModels("GPU"); }
-        catch (_) { [hl, fl] = await createModels("CPU"); }
+        try {
+          [hl, fl] = await createModels("GPU");
+        } catch (_) {
+          [hl, fl] = await createModels("CPU");
+        }
 
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
@@ -306,7 +302,6 @@
     const isOpen=h=>isExtended(h,8,6,5)&&isExtended(h,12,10,9)&&isExtended(h,16,14,13)&&isExtended(h,20,18,17)&&dist(h[4],h[8])>palmSize(h)*0.55;
     const isOk=h=>dist(h[4],h[8])<palmSize(h)*0.35&&dist(h[8],h[5])>palmSize(h)*0.35&&isStrictlyStraight(h,12,10,9)&&isStrictlyStraight(h,16,14,13)&&isStrictlyStraight(h,20,18,17);
     const isIdxOnly=h=>isExtended(h,8,6,5)&&isCurled(h,12,10)&&isCurled(h,16,14)&&isCurled(h,20,18);
-    const isMiddleOnly=h=>isExtended(h,12,10,9)&&isCurled(h,8,6)&&isCurled(h,16,14)&&isCurled(h,20,18);
     const isSukunaHand=h=>up(h,12,9)&&up(h,16,13)&&h[12].y<h[8].y-.015&&h[16].y<h[20].y-.015;
     const isPeace=h=>isExtended(h,8,6,5)&&isExtended(h,12,10,9)&&isCurled(h,16,14)&&isCurled(h,20,18);
     const isShaka=h=>isCurled(h,8,6)&&isCurled(h,12,10)&&isCurled(h,16,14)&&isExtended(h,20,18,17)&&dist(h[4],h[20])>palmSize(h)*1.15;
@@ -333,8 +328,17 @@
     const jackpotAudio = new Audio("jackpot.mp3");
     let jpPumps = 0, jpDir = 0, jpLastY = null, jpLastT = 0, jpUntil = 0;
 
-    function playJackpotSong() { jackpotAudio.currentTime = 0; jackpotAudio.volume = 0.85; jackpotAudio.play().catch(()=>{}); }
-    function playBiteSong() { biteAudio.currentTime = 0; biteAudio.volume = 0.8; biteAudio.play().catch(()=>{}); }
+    function playJackpotSong() {
+      jackpotAudio.currentTime = 0;
+      jackpotAudio.volume = 0.85;
+      jackpotAudio.play().catch(err => console.warn("Audio blocked:", err));
+    }
+
+    function playBiteSong() {
+      biteAudio.currentTime = 0;
+      biteAudio.volume = 0.8;
+      biteAudio.play().catch(err => console.warn("Audio blocked:", err));
+    }
 
     function updateFnafCombo(hs,face){
       const now=performance.now();
@@ -359,28 +363,59 @@
             if (Math.abs(dy) > .035) {
               const dir = dy > 0 ? 1 : -1;
               if (dir !== jpDir) {
-                jpDir = dir; jpPumps++; jpLastT = now; jpLastY = avgY;
-                if (jpPumps >= 4) { jpPumps = 0; jpDir = 0; jpLastY = null; jpUntil = now + 5000; playJackpotSong(); }
+                jpDir = dir;
+                jpPumps++;
+                jpLastT = now;
+                jpLastY = avgY;
+                if (jpPumps >= 4) {
+                  jpPumps = 0; jpDir = 0; jpLastY = null;
+                  jpUntil = now + 5000;
+                  playJackpotSong();
+                }
               }
             }
-          } else { jpLastY = avgY; jpLastT = now; }
+          } else {
+            jpLastY = avgY;
+            jpLastT = now;
+          }
         }
       }
     }
     function startFusion(bx, by, rx, ry, now) {
       const sep = Math.hypot(bx - rx, by - ry);
       const startBx = sep < 140 ? Math.min(canvas.width - 70, rx + 160) : bx;
-      fusion = { bx: startBx, by, rx, ry, mx: (startBx + rx) / 2, my: (by + ry) / 2, start: now, dur: 560 };
-      blueOrb = null; redOrb = null; blueDirHold = 0; redDirHold = 0;
+      fusion = {
+        bx: startBx,
+        by: by,
+        rx: rx,
+        ry: ry,
+        mx: (startBx + rx) / 2,
+        my: (by + ry) / 2,
+        start: now,
+        dur: 560
+      };
+      blueOrb = null;
+      redOrb = null;
+      blueDirHold = 0;
+      redDirHold = 0;
     }
 
     function processGojoTechniques(hs, now) {
-      if (now < nukeUntil) return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: HOLLOW NUKE", bg: "#6b21a8", text: "#ffffff" };
-      if (launchedPurple) {
-        if (now - launchedPurple.start < launchedPurple.dur) return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
-        launchedPurple = null;
+      if (now < nukeUntil) {
+        return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: HOLLOW NUKE", bg: "#6b21a8", text: "#ffffff" };
       }
-      if (fusion) return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+
+      if (launchedPurple) {
+        if (now - launchedPurple.start < launchedPurple.dur) {
+          return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
+        } else {
+          launchedPurple = null;
+        }
+      }
+
+      if (fusion) {
+        return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+      }
 
       if (now < purpleUntil) {
         if (hs.length >= 1) {
@@ -407,15 +442,28 @@
 
           if (purpleSpinAccum >= 10.0) {
             nukeCenter = { x: purplePos.x, y: purplePos.y };
-            nukeStart = now; nukeUntil = now + 5000;
-            purpleUntil = 0; purpleSpinAccum = 0; purplePrevAngle = null;
+            nukeStart = now;
+            nukeUntil = now + 5000;
+            purpleUntil = 0;
+            purpleSpinAccum = 0;
+            purplePrevAngle = null;
             shockwave = { x: nukeCenter.x, y: nukeCenter.y, start: now, dur: 950, mega: true };
             return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: HOLLOW NUKE", bg: "#6b21a8", text: "#ffffff" };
           }
 
           if (prevPalmSize > 0 && curPalm > prevPalmSize * 1.24 && isOpen(h0) && purpleSpinAccum < 3.0) {
-            launchedPurple = { x: purplePos.x, y: purplePos.y, vx: (canvas.width * 0.5 - purplePos.x) * 0.6, vy: (canvas.height * 0.5 - purplePos.y) * 0.6, start: now, dur: 800 };
-            purpleUntil = 0; purpleSpinAccum = 0; purplePrevAngle = null; prevPalmSize = 0;
+            launchedPurple = {
+              x: purplePos.x,
+              y: purplePos.y,
+              vx: (canvas.width * 0.5 - purplePos.x) * 0.6,
+              vy: (canvas.height * 0.5 - purplePos.y) * 0.6,
+              start: now,
+              dur: 800
+            };
+            purpleUntil = 0;
+            purpleSpinAccum = 0;
+            purplePrevAngle = null;
+            prevPalmSize = 0;
             return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
           }
           prevPalmSize = curPalm;
@@ -425,17 +473,26 @@
         return { char: "Satoru Gojo", title: subTitle, bg: "#9333ea", text: "#ffffff" };
       }
 
-      prevPalmSize = 0; purpleSpinAccum = 0; purplePrevAngle = null;
+      prevPalmSize = 0;
+      purpleSpinAccum = 0;
+      purplePrevAngle = null;
+
       if (blueOrb && now > blueOrb.until) blueOrb = null;
       if (redOrb && now > redOrb.until) redOrb = null;
 
-      let foundBlue = null, foundRed = null;
+      let foundBlue = null;
+      let foundRed = null;
+
       hs.forEach((h, idx) => {
-        const dx = h[8].x - h[0].x, dy = h[8].y - h[0].y;
+        const dx = h[8].x - h[0].x;
+        const dy = h[8].y - h[0].y;
         const idxOut = dist(h[8], h[0]) > dist(h[6], h[0]) * 1.05;
         const othersCurled = isCurled(h, 12, 10) && isCurled(h, 16, 14) && isCurled(h, 20, 18);
-        if (Math.abs(dx) > Math.abs(dy) * 0.85 && idxOut && othersCurled) {
-          const tipX = h[8].x * canvas.width, tipY = h[8].y * canvas.height;
+        const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 0.85 && idxOut && othersCurled;
+
+        if (isPointingSideways) {
+          const tipX = h[8].x * canvas.width;
+          const tipY = h[8].y * canvas.height;
           if (dx > 0.035) foundBlue = { x: tipX, y: tipY, idx };
           else if (dx < -0.035) foundRed = { x: tipX, y: tipY, idx };
         }
@@ -448,64 +505,70 @@
         startFusion(foundBlue.x, foundBlue.y, foundRed.x, foundRed.y, now);
         return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
       }
+
       if (foundBlue && blueDirHold >= 1) {
-        if (!blueOrb) blueOrb = { x: foundBlue.x, y: foundBlue.y, until: now + 4200, handIdx: foundBlue.idx };
-        else { blueOrb.x += (foundBlue.x - blueOrb.x) * 0.45; blueOrb.y += (foundBlue.y - blueOrb.y) * 0.45; blueOrb.until = now + 4200; blueOrb.handIdx = foundBlue.idx; }
+        if (!blueOrb) {
+          blueOrb = { x: foundBlue.x, y: foundBlue.y, until: now + 4200, handIdx: foundBlue.idx };
+        } else {
+          blueOrb.x += (foundBlue.x - blueOrb.x) * 0.45;
+          blueOrb.y += (foundBlue.y - blueOrb.y) * 0.45;
+          blueOrb.until = now + 4200;
+          blueOrb.handIdx = foundBlue.idx;
+        }
         redOrb = null;
         return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
       }
+
       if (foundRed && redDirHold >= 1) {
         if (blueOrb && now <= blueOrb.until) {
           startFusion(blueOrb.x, blueOrb.y, foundRed.x, foundRed.y, now);
           return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
         }
-        if (!redOrb) redOrb = { x: foundRed.x, y: foundRed.y, until: now + 650 };
-        else { redOrb.x += (foundRed.x - redOrb.x) * 0.45; redOrb.y += (foundRed.y - redOrb.y) * 0.45; redOrb.until = now + 650; }
+        if (!redOrb) {
+          redOrb = { x: foundRed.x, y: foundRed.y, until: now + 650 };
+        } else {
+          redOrb.x += (foundRed.x - redOrb.x) * 0.45;
+          redOrb.y += (foundRed.y - redOrb.y) * 0.45;
+          redOrb.until = now + 650;
+        }
         return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
       }
+
       if (blueOrb && now <= blueOrb.until && hs.length) {
         const trackHand = hs[Math.min(blueOrb.handIdx || 0, hs.length - 1)];
-        blueOrb.x += (trackHand[8].x * canvas.width - blueOrb.x) * 0.4;
-        blueOrb.y += (trackHand[8].y * canvas.height - blueOrb.y) * 0.4;
+        const tx = trackHand[8].x * canvas.width;
+        const ty = trackHand[8].y * canvas.height;
+        blueOrb.x += (tx - blueOrb.x) * 0.4;
+        blueOrb.y += (ty - blueOrb.y) * 0.4;
         return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
       }
-      if (redOrb && now <= redOrb.until) return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
-      return null;
-    }
-    function processBoogieWoogie(hs, now) {
-      if (hs.length >= 2) {
-        const [a, b] = hs;
-        const avgPalm = (palmSize(a) + palmSize(b)) / 2;
-        const palmDist = dist(a[9], b[9]);
-        if (palmDist > avgPalm * 2.1) {
-          handsWereApart = true;
-        } else if (handsWereApart && palmDist < avgPalm * 1.15 && now > boogieCooldownUntil) {
-          handsWereApart = false;
-          boogieSwapped = !boogieSwapped;
-          boogieFlashUntil = now + 420;
-          boogieCooldownUntil = now + 700;
-          playSynthSfx("CLAP");
-        }
-      } else {
-        handsWereApart = false;
-      }
-      if (now < boogieFlashUntil) {
-        return { char: "Aoi Todo", title: "👏 BOOGIE WOOGIE! 👏", bg: "#38bdf8", text: "#000000" };
-      }
-      return null;
-    }
 
+      if (redOrb && now <= redOrb.until) {
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
+      }
+
+      return null;
+    }
     function processFuga(hs, now) {
-      if (now < fugaBlastUntil) return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
-      if (fugaArrow) {
-        if (now - fugaArrow.start < fugaArrow.dur) return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
-        fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
-        fugaBlastUntil = now + 3500;
-        shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
-        fugaArrow = null;
+      if (now < fugaBlastUntil) {
         return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
       }
-      if (fugaBow && now - fugaBow.lastT > 1200) fugaBow = null;
+
+      if (fugaArrow) {
+        if (now - fugaArrow.start < fugaArrow.dur) {
+          return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+        } else {
+          fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
+          fugaBlastUntil = now + 3500;
+          shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
+          fugaArrow = null;
+          return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+        }
+      }
+
+      if (fugaBow && now - fugaBow.lastT > 1200) {
+        fugaBow = null;
+      }
 
       if (hs.length >= 2) {
         const [a, b] = hs;
@@ -515,45 +578,93 @@
 
         if (paD < avgPalm * 1.35 && a[9].y < 0.68 && b[9].y < 0.68 && !isSukunaHand(a) && !isSukunaHand(b) && !isIdxOnly(a) && !isIdxOnly(b)) {
           fugaClaspT = now;
-          fugaBow = { fx: a[9].x * canvas.width, fy: a[9].y * canvas.height, bx: b[9].x * canvas.width, by: b[9].y * canvas.height, lastT: now };
+          fugaBow = {
+            fx: a[9].x * canvas.width,
+            fy: a[9].y * canvas.height,
+            bx: b[9].x * canvas.width,
+            by: b[9].y * canvas.height,
+            lastT: now
+          };
           return { char: "Ryomen Sukuna", title: "■ OPEN... (PULL HANDS APART TO DRAW BOW)", bg: "#ea580c", text: "#ffffff" };
         }
+
         if (now - fugaClaspT < 2200 && horizDx > avgPalm * 2.6) {
-          fugaBow = { fx: a[9].x * canvas.width, fy: a[9].y * canvas.height, bx: b[9].x * canvas.width, by: b[9].y * canvas.height, lastT: now };
+          fugaBow = {
+            fx: a[9].x * canvas.width,
+            fy: a[9].y * canvas.height,
+            bx: b[9].x * canvas.width,
+            by: b[9].y * canvas.height,
+            lastT: now
+          };
           if (horizDx > avgPalm * 3.6 || (isOpen(a) && isOpen(b))) {
             const angle = Math.atan2(fugaBow.fy - fugaBow.by, fugaBow.fx - fugaBow.bx);
             const endX = Math.max(80, Math.min(canvas.width - 80, fugaBow.fx + Math.cos(angle) * 760));
             const endY = Math.max(80, Math.min(canvas.height - 80, fugaBow.fy + Math.sin(angle) * 760));
-            fugaArrow = { x: fugaBow.fx, y: fugaBow.fy, endX, endY, angle, start: now, dur: 340 };
-            fugaBow = null; fugaClaspT = 0;
+            fugaArrow = {
+              x: fugaBow.fx,
+              y: fugaBow.fy,
+              endX: endX,
+              endY: endY,
+              angle: angle,
+              start: now,
+              dur: 340
+            };
+            fugaBow = null;
+            fugaClaspT = 0;
             return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
           }
           return { char: "Ryomen Sukuna", title: "■ FUGA... (STRETCH WIDE OR OPEN PALMS)", bg: "#ea580c", text: "#ffffff" };
         }
       }
+
       return null;
     }
 
     function processCleaveAndPunch(hs, now) {
-      if (cleaveSlashes.length > 0 && now - lastCleaveTime > 2000) { cleaveSlashes = []; cleaveComboCount = 0; }
+      if (cleaveSlashes.length > 0 && now - lastCleaveTime > 2000) {
+        cleaveSlashes = [];
+        cleaveComboCount = 0;
+      }
+
       let bladeFound = false;
       for (const h of hs) {
         const pSize = palmSize(h);
-        if (isExtended(h, 8, 6, 5) && isExtended(h, 12, 10, 9) && isCurled(h, 16, 14) && isCurled(h, 20, 18) && dist(h[8], h[12]) < pSize * 0.58) {
+        const twoFingersUp = isExtended(h, 8, 6, 5) && isExtended(h, 12, 10, 9) && isCurled(h, 16, 14) && isCurled(h, 20, 18);
+        const closeTogether = dist(h[8], h[12]) < pSize * 0.58;
+
+        if (twoFingersUp && closeTogether) {
           bladeFound = true;
           const curTip = { x: (h[8].x + h[12].x) / 2, y: (h[8].y + h[12].y) / 2, t: now };
           if (cleavePrevTip && now - cleavePrevTip.t < 220) {
             const swipeDist = Math.hypot(curTip.x - cleavePrevTip.x, curTip.y - cleavePrevTip.y);
             if (swipeDist > Math.max(0.025, pSize * 0.26) && now - lastCleaveTime > 150) {
               ivHoldFrames = 0;
-              if (cleaveComboCount >= 5 || now - lastCleaveTime > 2000) { cleaveSlashes = []; cleaveComboCount = 1; }
-              else cleaveComboCount++;
+              if (cleaveComboCount >= 5 || now - lastCleaveTime > 2000) {
+                cleaveSlashes = [];
+                cleaveComboCount = 1;
+              } else {
+                cleaveComboCount++;
+              }
               lastCleaveTime = now;
 
-              const angle = Math.atan2(curTip.y - cleavePrevTip.y, curTip.x - cleavePrevTip.x);
-              const cx = curTip.x * canvas.width, cy = curTip.y * canvas.height;
+              const dx = curTip.x - cleavePrevTip.x;
+              const dy = curTip.y - cleavePrevTip.y;
+              const angle = Math.atan2(dy, dx);
+              const cx = curTip.x * canvas.width;
+              const cy = curTip.y * canvas.height;
               const shiftDir = (cleaveComboCount % 2 === 0 ? 1 : -1) * (20 + cleaveComboCount * 8);
-              cleaveSlashes.push({ x1: cx - Math.cos(angle) * 900, y1: cy - Math.sin(angle) * 900, x2: cx + Math.cos(angle) * 900, y2: cy + Math.sin(angle) * 900, angle, cx, cy, offset: shiftDir, start: now });
+
+              cleaveSlashes.push({
+                x1: cx - Math.cos(angle) * 900,
+                y1: cy - Math.sin(angle) * 900,
+                x2: cx + Math.cos(angle) * 900,
+                y2: cy + Math.sin(angle) * 900,
+                angle: angle,
+                cx: cx,
+                cy: cy,
+                offset: shiftDir,
+                start: now
+              });
               cleaveUntil = now + (cleaveComboCount === 5 ? 950 : 1800);
             }
           }
@@ -561,30 +672,250 @@
           break;
         }
       }
-      if (!bladeFound) cleavePrevTip = null;
+      if (!bladeFound) {
+        cleavePrevTip = null;
+      }
+
       if (now < cleaveUntil && cleaveSlashes.length > 0) {
-        const label = cleaveComboCount === 5 ? "CLEAVE! (5x MAX COMBO!)" : `CLEAVE! (${cleaveComboCount}/5 COMBO)`;
+        const label = cleaveComboCount === 5 ? "CLEAVE! (5x MAX COMBO!)" : (cleaveComboCount > 1 ? `CLEAVE! (${cleaveComboCount}/5 COMBO)` : "CLEAVE! (1/5)");
         return { char: "Ryomen Sukuna", title: label, bg: "#991b1b", text: "#ffffff" };
       }
 
       if (hs.length === 1 && isFist(hs[0])) {
-        const f = hs[0], curPalm = palmSize(f);
+        const f = hs[0];
+        const curPalm = palmSize(f);
         if (prevFistPalm > 0 && curPalm > prevFistPalm * 1.18 && now > fistCooldownUntil) {
           fistCooldownUntil = now + 220;
-          const isBlackFlash = Math.random() < (yujiDomainUnlocked ? 0.50 : 0.20);
-          punchEffect = { type: isBlackFlash ? "BLACK_FLASH" : "DIVERGENT_FIST", x: f[9].x * canvas.width, y: f[9].y * canvas.height, start: now, dur: isBlackFlash ? 1100 : 850 };
+          const bfChance = yujiDomainUnlocked ? 0.50 : 0.20;
+          const isBlackFlash = Math.random() < bfChance;
+          punchEffect = {
+            type: isBlackFlash ? "BLACK_FLASH" : "DIVERGENT_FIST",
+            x: f[9].x * canvas.width,
+            y: f[9].y * canvas.height,
+            start: now,
+            dur: isBlackFlash ? 1100 : 850
+          };
           prevFistPalm = curPalm;
         } else {
           prevFistPalm = prevFistPalm === 0 ? curPalm : Math.min(curPalm, prevFistPalm + (curPalm - prevFistPalm) * 0.25);
         }
-      } else prevFistPalm = 0;
+      } else {
+        prevFistPalm = 0;
+      }
 
       if (punchEffect && now - punchEffect.start < punchEffect.dur) {
-        return punchEffect.type === "BLACK_FLASH"
-          ? { char: "Yuji Itadori", title: "⚡ BLACK FLASH! ⚡", bg: "#09090b", text: "#ef4444" }
-          : { char: "Yuji Itadori", title: "DIVERGENT FIST!", bg: "#0284c7", text: "#ffffff" };
+        if (punchEffect.type === "BLACK_FLASH") {
+          return { char: "Yuji Itadori", title: "⚡ BLACK FLASH! ⚡", bg: "#09090b", text: "#ef4444" };
+        } else {
+          return { char: "Yuji Itadori", title: "DIVERGENT FIST!", bg: "#0284c7", text: "#ffffff" };
+        }
+      } else {
+        punchEffect = null;
       }
-      punchEffect = null;
+
+      return null;
+    }
+    function detectOneHand(h, countHold = true) {
+      const pSize = palmSize(h);
+      if (isPeace(h)) {
+        const tipDist = dist(h[8], h[12]);
+        if (tipDist < pSize * 0.45) {
+          if (countHold) ivHoldFrames++;
+          if (!countHold || ivHoldFrames >= 8) {
+            const acc = Math.max(0.5, 1.5 - (tipDist / (pSize * 0.45)));
+            return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff", isDomain: true, score: acc };
+          }
+          return null;
+        }
+        if (tipDist > pSize * 0.62) {
+          if (countHold) ivHoldFrames = 0;
+          const acc = Math.min(1.5, tipDist / pSize);
+          return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff", isDomain: true, score: acc };
+        }
+      }
+      if (countHold) ivHoldFrames = 0;
+      if (isShaka(h)) {
+        const acc = Math.min(1.5, dist(h[4], h[20]) / (pSize * 1.4));
+        return { char: "Dagon", title: "HORIZON OF THE CAPTIVATING SKANDHA", bg: "#06b6d4", text: "#000000", isDomain: true, score: acc };
+      }
+      return null;
+    }
+
+    function detectPair(a, b, face, checkCry = true) {
+      const mD = dist(a[12], b[12]), rD = dist(a[16], b[16]), iD = dist(a[8], b[8]), tD = dist(a[4], b[4]), paD = dist(a[9], b[9]);
+      const avgPalm = (palmSize(a) + palmSize(b)) / 2;
+
+      if (checkCry && fnafStep === 0 && isCryingOnCheeks([a, b], face)) return { char: "Ironmouse", title: "CRY FOR ME!", bg: "#f472b6", text: "#ffffff", cry: true };
+      if (isSukunaHand(a) && isSukunaHand(b) && mD < avgPalm * 1.45 && rD < avgPalm * 1.45) {
+        const acc = Math.max(0.6, 1.6 - ((mD + rD) / (avgPalm * 2.5)));
+        return { char: "Ryomen Sukuna", title: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff", isDomain: true, score: acc };
+      }
+
+      if ((isOk(a) && isOpen(b) && !isOk(b)) || (isOk(b) && isOpen(a) && !isOk(a))) {
+        return { char: "Kinji Hakari", title: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000", isDomain: true, score: 1.05 };
+      }
+
+      if ((isOpen(a) && dist(b[9], a[0]) < avgPalm * 1.35) || (isOpen(b) && dist(a[9], b[0]) < avgPalm * 1.35)) return { char: "Kakashi / Sasuke", title: "CHIDORI!", zap: true, text: "#ffffff" };
+      if ((isOpen(a) && a[9].y > 0.65 && isFist(b)) || (isOpen(b) && b[9].y > 0.65 && isFist(a))) return { char: "Naruto / Jiraiya", title: "SUMMONING JUTSU!", bg: "#991b1b", text: "#ffffff" };
+      if ((isIdxOnly(a) && isFist(b)) || (isIdxOnly(b) && isFist(a))) {
+        return { char: "Jogo", title: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000", isDomain: true, score: 1.0 };
+      }
+
+      if (isIdxOnly(a) && isIdxOnly(b) && paD < avgPalm * 3.2) {
+        if (tD < avgPalm * 1.35 && iD < avgPalm * 2.5) {
+          const acc = Math.max(0.6, 1.5 - (tD / (avgPalm * 1.35)));
+          return { char: "Megumi Fushiguro", title: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff", isDomain: true, score: acc };
+        }
+        if (iD >= avgPalm * 0.55) {
+          const acc = Math.max(0.6, 1.5 - (paD / (avgPalm * 3.2)));
+          return { char: "Yuta Okkotsu", title: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff", isDomain: true, score: acc };
+        }
+      }
+
+      if (isOpen(a) && isOpen(b) && tD < avgPalm * 1.0 && iD > avgPalm * 0.75) {
+        yujiDomainUnlocked = true;
+        const acc = Math.max(0.6, 1.5 - (tD / avgPalm));
+        return { char: "Yuji Itadori", title: "DOMAIN EXPANSION (50% BLACK FLASH UNLOCKED)", bg: "#eab308", text: "#000000", isDomain: true, score: acc };
+      }
+
+      if (isCupped(a) && isCupped(b) && Math.abs(a[9].x - b[9].x) < avgPalm * 2.1 && Math.abs(a[9].y - b[9].y) > avgPalm * 0.55 && Math.abs(a[9].y - b[9].y) < avgPalm * 3.4) return { char: "Naruto Uzumaki", title: "RASENGAN!", bg: "#38bdf8", text: "#000000" };
+
+      if (isFist(a) && isFist(b) && paD < avgPalm * 1.9) {
+        const thUp = a[4].y < a[5].y - .028 && b[4].y < b[5].y - .028, thDn = a[4].y > a[5].y - .01 && b[4].y > b[5].y - .01;
+        if (thUp) {
+          const acc = Math.max(0.6, 1.5 - (paD / (avgPalm * 1.9)));
+          return { char: "Mahito", title: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000", isDomain: true, score: acc };
+        }
+        if (thDn) return { char: "Megumi Fushiguro", title: "WITH THIS TREASURE I SUMMON...", bg: "#d1d5db", text: "#000000" };
+      }
+      return null;
+    }
+    function getBlowPower(){
+      if(!analyser)return 0;
+      analyser.getByteFrequencyData(micData);
+      let s=0;for(let i=0;i<14;i++)s+=micData[i];
+      return Math.max(0,(s/14)-NOISE_FLOOR);
+    }
+
+    function updateCombo(hs){
+      const now=performance.now();
+      if(step>0&&now-stepT>5000)step=0;
+      if(hs.length>=2){
+        const[a,b]=hs,pD=dist(a[9],b[9]),iD=dist(a[8],b[8]);
+        if(step===0&&isFist(a)&&isFist(b)&&pD<.22){step=1;stepT=now;}
+        else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}
+        else if(step===2&&isIdxOnly(a)&&isIdxOnly(b)&&iD<.11){step=3;stepT=now;}
+      }
+      if(step===3){
+        micWrap.style.display="block";
+        const pwr=getBlowPower();
+        micFill.style.width=Math.min(100,Math.round((pwr/BLOW_RANGE)*100))+"%";
+        if(pwr>=BLOW_RANGE){step=0;fireUntil=now+4000;micWrap.style.display="none";micFill.style.width="0%";}
+      }else{micWrap.style.display="none";micFill.style.width="0%";}
+      comboBar.textContent=now<fireUntil?"🔥 KATON: GŌKAKYŪ NO JUTSU ACTIVE! 🔥":step===1?"Fireball Combo: ✅ 1. Snake → ⏳ [2. Ram] → [3. Tiger] → [4. Blow]":step===2?"Fireball Combo: ✅ 1. Snake → ✅ 2. Ram → ⏳ [3. Tiger] → [4. Blow]":step===3?"Fireball Combo: ✅ Snake → ✅ Ram → ✅ Tiger → 💨 BLOW HARD INTO MIC!":"Fireball Combo: [1. Snake: Double Fist] → [2. Ram: Both Hands Open] → [3. Tiger: Index Together] → [4. Blow into Mic]";
+    }
+
+    function findDomainClash(hs, face) {
+      const now = performance.now();
+      const foundDomains = new Map();
+      const usedHands = new Set();
+
+      if (now < kfcUntil) {
+        foundDomains.set("DOMAIN EXPANSION: KFC PARKING LOT", {
+          char: "Noah",
+          title: "DOMAIN EXPANSION: KFC PARKING LOT",
+          bg: "#dc2626",
+          text: "#facc15",
+          isDomain: true,
+          score: 1.25
+        });
+      }
+
+      for (let i = 0; i < hs.length; i++) {
+        for (let j = i + 1; j < hs.length; j++) {
+          if (usedHands.has(i) || usedHands.has(j)) continue;
+          const res = detectPair(hs[i], hs[j], face, false);
+          if (res && res.isDomain && !foundDomains.has(res.title)) {
+            foundDomains.set(res.title, res);
+            usedHands.add(i);
+            usedHands.add(j);
+          }
+        }
+      }
+
+      for (let i = 0; i < hs.length; i++) {
+        if (usedHands.has(i)) continue;
+        const res = detectOneHand(hs[i], false);
+        if (res && res.isDomain && !foundDomains.has(res.title)) {
+          foundDomains.set(res.title, res);
+          usedHands.add(i);
+        }
+      }
+
+      if (foundDomains.size >= 2) {
+        const list = Array.from(foundDomains.values());
+        return {
+          char: list.map(d => d.char).join(" VS "),
+          title: `⚡ DOMAIN CLASH: ${list.map(d => d.title).join(" VS ")} ⚡`,
+          bg: list[0].bg || "#7e22ce",
+          text: "#ffffff",
+          clash: list
+        };
+      }
+      return null;
+    }
+
+    function detect(hs,face){
+      const now = performance.now();
+      const gojoRes = processGojoTechniques(hs, now);
+      if (gojoRes) return gojoRes;
+
+      const fugaRes = processFuga(hs, now);
+      if (fugaRes) return fugaRes;
+
+      const cleavePunchRes = processCleaveAndPunch(hs, now);
+      if (cleavePunchRes) return cleavePunchRes;
+
+      // Todo's Boogie Woogie: Clap two open palms together!
+      if (hs.length >= 2) {
+        const [a, b] = hs;
+        const avgPalm = (palmSize(a) + palmSize(b)) / 2;
+        if (isOpen(a) && isOpen(b) && dist(a[9], b[9]) < avgPalm * 0.9 && now > boogieCooldown) {
+          boogieUntil = now + 1400;
+          boogieCooldown = now + 1800;
+        }
+      }
+
+      if (now < boogieUntil) return { char: "Aoi Todo", title: "👏 BOOGIE WOOGIE!", bg: "#0284c7", text: "#ffffff" };
+      if (now < zaWarudoUntil) return { char: "DIO", title: "⏱️ ZA WARUDO! (TIME STOP)", bg: "#eab308", text: "#000000" };
+      if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
+      if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
+      if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
+
+      const clashRes = findDomainClash(hs, face);
+      if (clashRes) return clashRes;
+
+      if (now < kfcUntil) return { char: "Noah", title: "DOMAIN EXPANSION: KFC PARKING LOT", bg: "#dc2626", text: "#facc15", isDomain: true };
+
+      if(!hs.length){ ivHoldFrames = 0; return null; }
+
+      if(hs.length===1){
+        if(twoHandLock)return act;
+        return detectOneHand(hs[0], true);
+      }
+
+      for (let i = 0; i < hs.length; i++) {
+        for (let j = i + 1; j < hs.length; j++) {
+          const pairRes = detectPair(hs[i], hs[j], face, true);
+          if (pairRes) return pairRes;
+        }
+      }
+
+      for (const h of hs) {
+        const oneRes = detectOneHand(h, true);
+        if (oneRes) return oneRes;
+      }
+
       return null;
     }
     function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
@@ -787,7 +1118,6 @@
       ctx.fillStyle = "rgba(15, 23, 42, 0.42)";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Expanding radial clock shockwave in first 600ms
       if (elapsed < 600) {
         const waveR = (elapsed / 600) * canvas.width;
         ctx.strokeStyle = `rgba(250, 204, 21, ${1 - elapsed / 600})`;
@@ -797,7 +1127,6 @@
         ctx.stroke();
       }
 
-      // Golden clock dial overlay in center
       const cx = canvas.width * 0.5, cy = canvas.height * 0.5, r = 175;
       ctx.strokeStyle = "rgba(250, 204, 21, 0.72)";
       ctx.lineWidth = 5;
@@ -813,7 +1142,6 @@
         ctx.stroke();
       }
 
-      // Frozen clock hands
       ctx.lineWidth = 7;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
@@ -830,11 +1158,9 @@
       const srcHalf = video.videoWidth * 0.5;
 
       ctx.save();
-      // Swap left and right halves of the webcam feed!
       ctx.drawImage(video, 0, 0, srcHalf, video.videoHeight, halfW, 0, halfW, canvas.height);
       ctx.drawImage(video, srcHalf, 0, srcHalf, video.videoHeight, 0, 0, halfW, canvas.height);
 
-      // Center spatial rift flash
       const fade = Math.max(0, (boogieUntil - now) / 1400);
       ctx.strokeStyle = `rgba(56, 189, 248, ${fade})`;
       ctx.lineWidth = 8;
@@ -845,15 +1171,12 @@
       ctx.restore();
     }
 
-    // Infinity Aura: Light blue energy outline around every person/face/hand + glowing Six Eyes!
     function drawInfinityAura(faces, hands, now) {
       ctx.save();
       const pulse = Math.sin(now * 0.01) * 4;
 
-      // 1. Light blue Six Eyes glow + person body energy aura for every face in frame
       if (faces && faces.length) {
         for (const f of faces) {
-          // Glowing Six Eyes (left & right iris centers)
           const leftEye = { x: (f[33].x + f[133].x) * 0.5 * canvas.width, y: (f[33].y + f[133].y) * 0.5 * canvas.height };
           const rightEye = { x: (f[362].x + f[263].x) * 0.5 * canvas.width, y: (f[362].y + f[263].y) * 0.5 * canvas.height };
           const eyeDist = Math.max(18, Math.hypot(leftEye.x - rightEye.x, leftEye.y - rightEye.y));
@@ -861,7 +1184,6 @@
           drawOrb(leftEye.x, leftEye.y, eyeDist * 0.34, "#ffffff", "#38bdf8", 1.5);
           drawOrb(rightEye.x, rightEye.y, eyeDist * 0.34, "#ffffff", "#38bdf8", 1.5);
 
-          // Light blue Limitless aura around the person's head & shoulders
           const headX = f[1].x * canvas.width;
           const headY = f[1].y * canvas.height;
           ctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
@@ -876,7 +1198,6 @@
         }
       }
 
-      // 2. Light blue energy envelope around every hand/object in camera view
       if (hands && hands.length) {
         for (const h of hands) {
           let minX = 1, minY = 1, maxX = 0, maxY = 0;
@@ -1005,7 +1326,6 @@
       snap.height = canvas.height;
       const sctx = snap.getContext("2d");
 
-      // Draw mirrored webcam frame + active effects canvas
       sctx.save();
       sctx.translate(snap.width, 0);
       sctx.scale(-1, 1);
@@ -1013,7 +1333,6 @@
       sctx.drawImage(canvas, 0, 0);
       sctx.restore();
 
-      // Burn active Domain / Technique banner text onto the screenshot
       if (banner.textContent) {
         sctx.font = "900 34px system-ui, sans-serif";
         sctx.textAlign = "center";
@@ -1077,7 +1396,6 @@
           if(!cryPlaying){cryPlaying=true;cryAudio.currentTime=0;cryAudio.volume=0.8;cryAudio.play().catch(()=>{});}
         }else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
 
-        // Za Warudo negative monochrome camera filter
         video.style.filter = (now < zaWarudoUntil) ? "invert(100%) contrast(150%) grayscale(40%)" : "none";
 
         ctx.save();
@@ -1086,12 +1404,10 @@
           ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
         }
 
-        // Boogie Woogie left/right screen swap
         if (now < boogieUntil) {
           drawBoogieWoogie(now);
         }
 
-        // Persistent 5-hit Cleave camera splits
         if (cleaveSlashes.length > 0 && now < cleaveUntil) {
           drawSplitCameraCleave(cleaveSlashes);
         }
@@ -1105,7 +1421,6 @@
           charTag.style.display="block";charTag.textContent=act.char;charTag.style.color=act.text;
           banner.textContent=act.title;banner.style.color=act.text;
 
-          // Accuracy-weighted Domain Clash Tug-of-War!
           if (act.clash && act.clash.length >= 2) {
             const domains = act.clash;
             const totalScore = domains.reduce((s, d) => s + (d.score || 1), 0) || 1;
@@ -1166,12 +1481,10 @@
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
 
-        // Infinity ("Infinity" voice command): Light blue Six Eyes + energy aura around everyone/everything
         if (now < infinityUntil) {
           drawInfinityAura(faces, displayHands, now);
         }
 
-        // Za Warudo clock overlay
         if (now < zaWarudoUntil) {
           drawZaWarudo(now);
         }
@@ -1361,12 +1674,10 @@
           };
         }
 
-        // Persona 5 Cut-In rendered at the very top layer so nothing covers it!
         if (now < personaUntil) {
           drawPersonaCutIn(personaEye.x, personaEye.y, now);
         }
 
-        // Voice command "Snap" screenshot trigger (captures clean frame + effects)
         if (pendingSnap) {
           pendingSnap = false;
           takeSnapScreenshot();
