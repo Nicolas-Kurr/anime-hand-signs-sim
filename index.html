@@ -63,30 +63,47 @@
     let fnafStep=0,fnafT=0,fnafUntil=0;
     let blueOrb = null;
     let redOrb = null;
-    let fusion = null; // { bx, by, rx, ry, mx, my, start, dur }
+    let fusion = null;
+    let shockwave = null;
     let purpleUntil = 0;
     let smoothLms = [];
+    let handMissFrames = 0;
 
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
+    // Velocity-adaptive smoothing: rock-solid when still, instant snap when moving fast
     function smoothLandmarks(rawLms) {
       if (!rawLms || !rawLms.length) {
-        smoothLms = [];
-        return [];
+        handMissFrames++;
+        if (handMissFrames > 3) smoothLms = [];
+        return smoothLms;
       }
-      const alpha = 0.48; // Lower = smoother, higher = snappier
-      smoothLms = rawLms.map((hand, hIdx) => {
-        const prev = smoothLms[hIdx];
-        if (!prev || prev.length !== hand.length) {
-          return hand.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
+      handMissFrames = 0;
+
+      // Match hands by closest wrist so left/right hands never swap IDs mid-frame
+      const matched = rawLms.map(hand => {
+        let bestPrev = null, bestD = 0.25;
+        for (const prev of smoothLms) {
+          const d = dist(hand[0], prev[0]);
+          if (d < bestD) { bestD = d; bestPrev = prev; }
         }
-        return hand.map((pt, pIdx) => ({
-          x: prev[pIdx].x + alpha * (pt.x - prev[pIdx].x),
-          y: prev[pIdx].y + alpha * (pt.y - prev[pIdx].y),
-          z: prev[pIdx].z + alpha * (pt.z - prev[pIdx].z)
-        }));
+        if (!bestPrev) return hand.map(pt => ({ x: pt.x, y: pt.y, z: pt.z }));
+
+        return hand.map((pt, pIdx) => {
+          const prevPt = bestPrev[pIdx];
+          const speed = Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
+          // Scale alpha dynamically between 0.25 (still) and 0.88 (fast flick)
+          const alpha = Math.min(0.88, Math.max(0.25, speed * 9.5));
+          return {
+            x: prevPt.x + alpha * (pt.x - prevPt.x),
+            y: prevPt.y + alpha * (pt.y - prevPt.y),
+            z: prevPt.z + alpha * (pt.z - prevPt.z)
+          };
+        });
       });
+
+      smoothLms = matched;
       return smoothLms;
     }
 
@@ -104,25 +121,30 @@
         const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
         statusText.textContent="Status: 4/4 Downloading Hand & Face AI models...";
         [hl,fl]=await Promise.all([
-          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"CPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.35,minHandPresenceConfidence:.35,minTrackingConfidence:.45}),
-          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"CPU"},runningMode:"VIDEO",numFaces:1,minFaceDetectionConfidence:.3,minFacePresenceConfidence:.3,minTrackingConfidence:.3})
+          HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate:"GPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.45,minHandPresenceConfidence:.45,minTrackingConfidence:.55}),
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate:"GPU"},runningMode:"VIDEO",numFaces:1,minFaceDetectionConfidence:.35,minFacePresenceConfidence:.35,minTrackingConfidence:.45})
         ]);
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
 
-    const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
-    const isFist=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
-    const isCupped=h=>!isFist(h)&&(dist(h[8],h[0])>.11||dist(h[12],h[0])>.11);
-    const isOpen=h=>up(h,8,6)&&up(h,12,10)&&up(h,16,14)&&up(h,20,18)&&dist(h[4],h[8])>.06;
-    const isOk=h=>dist(h[4],h[8])<.065&&up(h,12,10)&&up(h,16,14)&&up(h,20,18);
-    const isIdxOnly=h=>up(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
-    const isSukunaHand=h=>up(h,12,9)&&up(h,16,13)&&h[12].y<h[8].y-.015&&h[16].y<h[20].y-.015;
-    const isPeace=h=>up(h,8,6)&&up(h,12,10)&&dn(h,16,14)&&dn(h,20,18);
-    const isShaka=h=>dn(h,8,6)&&dn(h,12,10)&&dn(h,16,14)&&up(h,20,18)&&dist(h[4],h[20])>.14;
+    // Scale-invariant finger helpers (adapts automatically to distance from camera)
+    const palmSize=h=>Math.max(0.05,dist(h[0],h[9]));
+    const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.12&&dist(h[tip],h[mcp])>palmSize(h)*0.45;
+    const isCurled=(h,tip,pip)=>dist(h[tip],h[0])<dist(h[pip],h[0])*1.05;
 
-    const isSidewaysHand=h=>Math.abs(h[8].x-h[0].x)>Math.abs(h[8].y-h[0].y)*1.15&&dist(h[8],h[0])>.13;
-    const isBiteClaw=h=>dist(h[4],h[8])<.085&&dist(h[4],h[12])<.095;
+    const up=(h,t,p)=>h[t].y<h[p].y-.012,dn=(h,t,p)=>h[t].y>h[p].y+.008;
+    const isFist=h=>isCurled(h,8,6)&&isCurled(h,12,10)&&isCurled(h,16,14)&&isCurled(h,20,18);
+    const isCupped=h=>!isFist(h)&&(dist(h[8],h[0])>palmSize(h)*0.95||dist(h[12],h[0])>palmSize(h)*0.95);
+    const isOpen=h=>isExtended(h,8,6,5)&&isExtended(h,12,10,9)&&isExtended(h,16,14,13)&&isExtended(h,20,18,17)&&dist(h[4],h[8])>palmSize(h)*0.55;
+    const isOk=h=>dist(h[4],h[8])<palmSize(h)*0.55&&isExtended(h,12,10,9)&&isExtended(h,16,14,13)&&isExtended(h,20,18,17);
+    const isIdxOnly=h=>isExtended(h,8,6,5)&&isCurled(h,12,10)&&isCurled(h,16,14)&&isCurled(h,20,18);
+    const isSukunaHand=h=>up(h,12,9)&&up(h,16,13)&&h[12].y<h[8].y-.015&&h[16].y<h[20].y-.015;
+    const isPeace=h=>isExtended(h,8,6,5)&&isExtended(h,12,10,9)&&isCurled(h,16,14)&&isCurled(h,20,18);
+    const isShaka=h=>isCurled(h,8,6)&&isCurled(h,12,10)&&isCurled(h,16,14)&&isExtended(h,20,18,17)&&dist(h[4],h[20])>palmSize(h)*1.2;
+
+    const isSidewaysHand=h=>Math.abs(h[8].x-h[0].x)>Math.abs(h[8].y-h[0].y)*1.15&&dist(h[8],h[0])>palmSize(h)*1.1;
+    const isBiteClaw=h=>dist(h[4],h[8])<palmSize(h)*0.75&&dist(h[4],h[12])<palmSize(h)*0.85;
     function isCryingOnCheeks(hs,face){
       if(hs.length!==2)return false;
       const[a,b]=hs;
@@ -215,7 +237,7 @@
 
       const dx = h[8].x - h[0].x;
       const dy = h[8].y - h[0].y;
-      const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 1.15 && dn(h, 12, 10) && dn(h, 16, 14) && dn(h, 20, 18);
+      const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 1.1 && isIdxOnly(h);
 
       if (isPointingSideways) {
         const current = dx > 0 ? "BLUE" : "RED";
@@ -227,15 +249,13 @@
         }
 
         if (current === "RED") {
-          // If Blue is active, launch both orbs toward each other to collide!
           if (blueOrb && now <= blueOrb.until) {
             const bx = blueOrb.x;
             const by = blueOrb.y;
             const rx = tipX;
             const ry = tipY;
-            // Ensure noticeable separation if the user switched hands quickly in the same spot
             const sep = Math.hypot(bx - rx, by - ry);
-            const startBx = sep < 90 ? Math.min(canvas.width - 50, rx + 110) : bx;
+            const startBx = sep < 110 ? Math.min(canvas.width - 55, rx + 130) : bx;
             fusion = {
               bx: startBx,
               by: by,
@@ -244,7 +264,7 @@
               mx: (startBx + rx) / 2,
               my: (by + ry) / 2,
               start: now,
-              dur: 450
+              dur: 580
             };
             blueOrb = null;
             redOrb = null;
@@ -262,8 +282,8 @@
       }
 
       if (isPeace(h)) {
-        if (dist(h[8], h[12]) < .045) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
-        if (dist(h[8], h[12]) > .075) return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
+        if (dist(h[8], h[12]) < palmSize(h) * 0.42) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
+        if (dist(h[8], h[12]) > palmSize(h) * 0.65) return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
       }
       if (isShaka(h)) return { char: "Dagon", title: "HORIZON OF THE CAPTIVATING SKANDHA", bg: "#06b6d4", text: "#000000" };
       return null;
@@ -328,19 +348,41 @@
       return null;
     }
 
-    function drawOrb(x, y, radius, innerColor, outerColor) {
+    function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
       ctx.save();
-      const grad = ctx.createRadialGradient(x, y, radius * 0.15, x, y, radius);
+      const r = radius + Math.sin(performance.now() * 0.015) * pulse;
+      const grad = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
       grad.addColorStop(0, "#ffffff");
-      grad.addColorStop(0.35, innerColor);
+      grad.addColorStop(0.32, innerColor);
+      grad.addColorStop(0.75, outerColor + "aa");
       grad.addColorStop(1, "rgba(0, 0, 0, 0)");
 
       ctx.fillStyle = grad;
       ctx.shadowColor = outerColor;
-      ctx.shadowBlur = radius * 0.9;
+      ctx.shadowBlur = r * 1.1;
       ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLightningArc(x1, y1, x2, y2, color) {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      const steps = 6;
+      for (let i = 1; i < steps; i++) {
+        const t = i / steps;
+        const jx = (Math.random() - 0.5) * 26;
+        const jy = (Math.random() - 0.5) * 26;
+        ctx.lineTo(x1 + (x2 - x1) * t + jx, y1 + (y2 - y1) * t + jy);
+      }
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -357,7 +399,7 @@
         if(lms.length===2){twoHandLock=true;oneHandHold=0;lastHands=lms;}
         else if(lms.length===1){
           if(twoHandLock){
-            if(detectOneHand(lms[0])){oneHandHold++;if(oneHandHold>=8){twoHandLock=false;oneHandHold=0;}}
+            if(detectOneHand(lms[0])){oneHandHold++;if(oneHandHold>=6){twoHandLock=false;oneHandHold=0;}}
             else oneHandHold=0;
           }
         }else{twoHandLock=false;oneHandHold=0;}
@@ -373,7 +415,7 @@
           miss=0;
           if(rn===cand){
             hold++;
-            if(hold>=3||raw.fire||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!"||rn==="HOLLOW TECHNIQUE: PURPLE"||rn==="CONVERGENCE...") act=raw;
+            if(hold>=2||raw.fire||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!"||rn==="HOLLOW TECHNIQUE: PURPLE"||rn==="CONVERGENCE...") act=raw;
           }else{
             cand=rn;
             hold=1;
@@ -412,39 +454,95 @@
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
 
-        // 1. Blue and Red traveling toward each other to collide
+        // 1. Orbital Spiral Collision with Lightning Arcs
         if (fusion) {
           const t = Math.min(1, (now - fusion.start) / fusion.dur);
-          const ease = t * t * (3 - 2 * t); // Smooth ease-in-out
-          const curBx = fusion.bx + (fusion.mx - fusion.bx) * ease;
-          const curBy = fusion.by + (fusion.my - fusion.by) * ease;
-          const curRx = fusion.rx + (fusion.mx - fusion.rx) * ease;
-          const curRy = fusion.ry + (fusion.my - fusion.ry) * ease;
+          const ease = t * t * (3 - 2 * t);
+          const swirlAngle = t * Math.PI * 2.2; // Spiral twist as they collide
+          const swirlRadius = (1 - ease) * 32;
 
-          drawOrb(curBx, curBy, 38, "#38bdf8", "#1d4ed8");
-          drawOrb(curRx, curRy, 26, "#f87171", "#b91c1c");
+          const baseBx = fusion.bx + (fusion.mx - fusion.bx) * ease;
+          const baseBy = fusion.by + (fusion.my - fusion.by) * ease;
+          const baseRx = fusion.rx + (fusion.mx - fusion.rx) * ease;
+          const baseRy = fusion.ry + (fusion.my - fusion.ry) * ease;
+
+          const curBx = baseBx + Math.cos(swirlAngle) * swirlRadius;
+          const curBy = baseBy + Math.sin(swirlAngle) * swirlRadius;
+          const curRx = baseRx - Math.cos(swirlAngle) * swirlRadius;
+          const curRy = baseRy - Math.sin(swirlAngle) * swirlRadius;
+
+          // Crackling purple & white energy arcs between Blue and Red
+          drawLightningArc(curBx, curBy, curRx, curRy, "#e879f9");
+          drawLightningArc(curBx, curBy, curRx, curRy, "#ffffff");
+
+          // Orbs swell slightly right before impact
+          drawOrb(curBx, curBy, 38 + t * 8, "#38bdf8", "#1d4ed8", 3);
+          drawOrb(curRx, curRy, 26 + t * 8, "#f87171", "#b91c1c", 3);
 
           if (t >= 1) {
+            shockwave = { x: fusion.mx, y: fusion.my, start: now, dur: 520 };
             fusion = null;
             purpleUntil = now + 4500;
           }
         }
-        // 2. Hollow Purple active after collision
+        // 2. Hollow Purple with Orbiting Energy Sparks
         else if (now < purpleUntil) {
           const target = displayHands.length ? displayHands[0][8] : { x: 0.5, y: 0.5 };
-          drawOrb(target.x * canvas.width, target.y * canvas.height, 64, "#c084fc", "#7e22ce");
+          const px = target.x * canvas.width;
+          const py = target.y * canvas.height;
+
+          // Swirling purple energy ring + orbiting sparks
+          ctx.save();
+          ctx.strokeStyle = "rgba(216, 180, 254, 0.65)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(px, py, 74 + Math.sin(now * 0.02) * 5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          for (let i = 0; i < 6; i++) {
+            const ang = now * 0.008 + (i * Math.PI * 2) / 6;
+            const ox = px + Math.cos(ang) * 76;
+            const oy = py + Math.sin(ang) * 76;
+            drawOrb(ox, oy, 9, "#f5d0fe", "#a855f7");
+          }
+          ctx.restore();
+
+          drawOrb(px, py, 64, "#c084fc", "#7e22ce", 4);
         }
-        // 3. Individual Blue / Red orbs
+        // 3. Individual Blue / Red Orbs
         else {
           if (blueOrb && now <= blueOrb.until) {
             if (displayHands.length) {
               blueOrb.x = displayHands[0][8].x * canvas.width;
               blueOrb.y = displayHands[0][8].y * canvas.height;
             }
-            drawOrb(blueOrb.x, blueOrb.y, 38, "#38bdf8", "#1d4ed8");
+            drawOrb(blueOrb.x, blueOrb.y, 38, "#38bdf8", "#1d4ed8", 2.5);
           }
           if (redOrb && now <= redOrb.until) {
-            drawOrb(redOrb.x, redOrb.y, 26, "#f87171", "#b91c1c");
+            drawOrb(redOrb.x, redOrb.y, 26, "#f87171", "#b91c1c", 2);
+          }
+        }
+
+        // Impact Shockwave Ring & Screen Flash on Collision
+        if (shockwave) {
+          const st = (now - shockwave.start) / shockwave.dur;
+          if (st >= 1) {
+            shockwave = null;
+          } else {
+            ctx.save();
+            // Brief white-purple flash on impact
+            if (st < 0.25) {
+              ctx.fillStyle = `rgba(243, 232, 255, ${(0.25 - st) * 2.4})`;
+              ctx.fillRect(0, 0, canvas.width, canvas.height);
+            }
+            // Expanding shockwave ring
+            const ringR = 25 + st * 240;
+            ctx.strokeStyle = `rgba(216, 180, 254, ${1 - st})`;
+            ctx.lineWidth = (1 - st) * 14;
+            ctx.beginPath();
+            ctx.arc(shockwave.x, shockwave.y, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
           }
         }
       }
