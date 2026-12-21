@@ -27,7 +27,7 @@
     <div id="mic-wrap"><div id="mic-fill"></div></div>
     <div class="signs">
       <div>🤞 <b>Gojo:</b> Cross middle over index</div>
-      <div>🔵🔴🟣 <b>Blue / Red / Purple:</b> Point 1 hand Left/Right (combine for Purple)</div>
+      <div>🔵🔴🟣 <b>Blue/Red/Purple:</b> Point 1 or 2 hands Left/Right (Push palm to shoot • 2nd open palm + clap = <b>Hollow Nuke</b>)</div>
       <div>⛩️ <b>Sukuna:</b> Middle & ring up high</div>
       <div>🐺 <b>Megumi:</b> 2-hand wolf (thumbs touch)</div>
       <div>💍 <b>Yuta:</b> Hands close, both index up & apart</div>
@@ -61,18 +61,25 @@
     const charTag=document.getElementById("char-tag"),freddyBox=document.getElementById("freddy-box"),banner=document.getElementById("domain-banner"),startBtn=document.getElementById("start-btn");
     let hl,fl,audioCtx,analyser,micData,lastT=-1,hue=0,cand="",hold=0,miss=0,act=null,step=0,stepT=0,fireUntil=0,twoHandLock=false,oneHandHold=0,lastHands=[];
     let fnafStep=0,fnafT=0,fnafUntil=0;
+
     let blueOrb = null;
     let redOrb = null;
     let fusion = null;
-    let shockwave = null;
     let purpleUntil = 0;
+    let purplePos = { x: 340, y: 250 };
+    let secondPurpleActive = false;
+    let secondPurplePos = { x: 200, y: 250 };
+    let launchedPurple = null;
+    let nukeUntil = 0;
+    let nukeCenter = { x: 340, y: 250 };
+    let shockwave = null;
+    let prevPalmSize = 0;
     let smoothLms = [];
     let handMissFrames = 0;
 
     const NOISE_FLOOR=65,BLOW_RANGE=95,dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
     const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
 
-    // Velocity-adaptive smoothing: rock-solid when still, instant snap when moving fast
     function smoothLandmarks(rawLms) {
       if (!rawLms || !rawLms.length) {
         handMissFrames++;
@@ -81,7 +88,6 @@
       }
       handMissFrames = 0;
 
-      // Match hands by closest wrist so left/right hands never swap IDs mid-frame
       const matched = rawLms.map(hand => {
         let bestPrev = null, bestD = 0.25;
         for (const prev of smoothLms) {
@@ -93,7 +99,6 @@
         return hand.map((pt, pIdx) => {
           const prevPt = bestPrev[pIdx];
           const speed = Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y);
-          // Scale alpha dynamically between 0.25 (still) and 0.88 (fast flick)
           const alpha = Math.min(0.88, Math.max(0.25, speed * 9.5));
           return {
             x: prevPt.x + alpha * (pt.x - prevPt.x),
@@ -127,8 +132,6 @@
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
-
-    // Scale-invariant finger helpers (adapts automatically to distance from camera)
     const palmSize=h=>Math.max(0.05,dist(h[0],h[9]));
     const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.12&&dist(h[tip],h[mcp])>palmSize(h)*0.45;
     const isCurled=(h,tip,pip)=>dist(h[tip],h[0])<dist(h[pip],h[0])*1.05;
@@ -162,7 +165,6 @@
     const biteAudio = new Audio("bite.mp3");
     const cryAudio = new Audio("cryforme.mp3");
     let cryPlaying = false;
-
     const jackpotAudio = new Audio("jackpot.mp3");
     let jpPumps = 0, jpDir = 0, jpLastY = null, jpLastT = 0, jpUntil = 0;
 
@@ -220,67 +222,138 @@
       }
     }
 
-    function detectOneHand(h) {
-      const now = performance.now();
-      const tipX = h[8].x * canvas.width;
-      const tipY = h[8].y * canvas.height;
+        function startFusion(bx, by, rx, ry, now) {
+      const sep = Math.hypot(bx - rx, by - ry);
+      const startBx = sep < 110 ? Math.min(canvas.width - 55, rx + 130) : bx;
+      fusion = {
+        bx: startBx,
+        by: by,
+        rx: rx,
+        ry: ry,
+        mx: (startBx + rx) / 2,
+        my: (by + ry) / 2,
+        start: now,
+        dur: 580
+      };
+      blueOrb = null;
+      redOrb = null;
+    }
 
-      if (blueOrb && now > blueOrb.until) blueOrb = null;
+    function processGojoTechniques(hs, now) {
+      if (now < nukeUntil) {
+        return { char: "Satoru Gojo", title: "MAXIMUM: HOLLOW PURPLE NUKE", bg: "#6b21a8", text: "#ffffff" };
+      }
+
+      if (launchedPurple) {
+        if (now - launchedPurple.start < launchedPurple.dur) {
+          return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
+        } else {
+          launchedPurple = null;
+        }
+      }
 
       if (fusion) {
         return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
       }
 
       if (now < purpleUntil) {
+        if (hs.length >= 1) {
+          const h0 = hs[0];
+          const curPalm = palmSize(h0);
+          purplePos = { x: h0[9].x * canvas.width, y: h0[9].y * canvas.height };
+
+          if (prevPalmSize > 0 && curPalm > prevPalmSize * 1.24 && isOpen(h0) && hs.length === 1) {
+            launchedPurple = {
+              x: purplePos.x,
+              y: purplePos.y,
+              vx: (canvas.width * 0.5 - purplePos.x) * 0.6,
+              vy: (canvas.height * 0.5 - purplePos.y) * 0.6,
+              start: now,
+              dur: 850
+            };
+            purpleUntil = 0;
+            secondPurpleActive = false;
+            prevPalmSize = 0;
+            return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
+          }
+          prevPalmSize = curPalm;
+
+          if (hs.length === 2) {
+            const h1 = hs[1];
+            if (isOpen(h1) || secondPurpleActive) {
+              secondPurpleActive = true;
+              secondPurplePos = { x: h1[9].x * canvas.width, y: h1[9].y * canvas.height };
+
+              if (dist(h0[9], h1[9]) < 0.24) {
+                nukeCenter = {
+                  x: (purplePos.x + secondPurplePos.x) / 2,
+                  y: (purplePos.y + secondPurplePos.y) / 2
+                };
+                nukeUntil = now + 4800;
+                purpleUntil = 0;
+                secondPurpleActive = false;
+                shockwave = { x: nukeCenter.x, y: nukeCenter.y, start: now, dur: 900, mega: true };
+                return { char: "Satoru Gojo", title: "MAXIMUM: HOLLOW PURPLE NUKE", bg: "#6b21a8", text: "#ffffff" };
+              }
+
+              return { char: "Satoru Gojo", title: "DUAL HOLLOW PURPLE (CLAP TO NUKE)", bg: "#7e22ce", text: "#ffffff" };
+            }
+          } else {
+            secondPurpleActive = false;
+          }
+        }
         return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE", bg: "#9333ea", text: "#ffffff" };
       }
 
-      const dx = h[8].x - h[0].x;
-      const dy = h[8].y - h[0].y;
-      const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 1.1 && isIdxOnly(h);
+      prevPalmSize = 0;
+      secondPurpleActive = false;
 
-      if (isPointingSideways) {
-        const current = dx > 0 ? "BLUE" : "RED";
+      if (blueOrb && now > blueOrb.until) blueOrb = null;
 
-        if (current === "BLUE") {
-          blueOrb = { x: tipX, y: tipY, until: now + 3800 };
-          redOrb = null;
-          return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
+      let foundBlue = null;
+      let foundRed = null;
+
+      hs.forEach((h, idx) => {
+        const dx = h[8].x - h[0].x;
+        const dy = h[8].y - h[0].y;
+        const isPointingSideways = Math.abs(dx) > Math.abs(dy) * 1.05 && isIdxOnly(h);
+        if (isPointingSideways) {
+          const tipX = h[8].x * canvas.width;
+          const tipY = h[8].y * canvas.height;
+          if (dx > 0) foundBlue = { x: tipX, y: tipY, idx };
+          else foundRed = { x: tipX, y: tipY, idx };
         }
+      });
 
-        if (current === "RED") {
-          if (blueOrb && now <= blueOrb.until) {
-            const bx = blueOrb.x;
-            const by = blueOrb.y;
-            const rx = tipX;
-            const ry = tipY;
-            const sep = Math.hypot(bx - rx, by - ry);
-            const startBx = sep < 110 ? Math.min(canvas.width - 55, rx + 130) : bx;
-            fusion = {
-              bx: startBx,
-              by: by,
-              rx: rx,
-              ry: ry,
-              mx: (startBx + rx) / 2,
-              my: (by + ry) / 2,
-              start: now,
-              dur: 580
-            };
-            blueOrb = null;
-            redOrb = null;
-            return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
-          }
-
-          redOrb = { x: tipX, y: tipY, until: now + 350 };
-          return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
-        }
+      if (foundBlue && foundRed) {
+        startFusion(foundBlue.x, foundBlue.y, foundRed.x, foundRed.y, now);
+        return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
       }
 
-      if (blueOrb && now <= blueOrb.until) {
-        blueOrb.x = tipX;
-        blueOrb.y = tipY;
+      if (foundBlue) {
+        blueOrb = { x: foundBlue.x, y: foundBlue.y, until: now + 4000, handIdx: foundBlue.idx };
+        redOrb = null;
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
       }
 
+      if (foundRed) {
+        if (blueOrb && now <= blueOrb.until) {
+          startFusion(blueOrb.x, blueOrb.y, foundRed.x, foundRed.y, now);
+          return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+        }
+        redOrb = { x: foundRed.x, y: foundRed.y, until: now + 350 };
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
+      }
+
+      if (blueOrb && now <= blueOrb.until && hs.length) {
+        const trackHand = hs[Math.min(blueOrb.handIdx || 0, hs.length - 1)];
+        blueOrb.x = trackHand[8].x * canvas.width;
+        blueOrb.y = trackHand[8].y * canvas.height;
+      }
+
+      return null;
+    }
+    function detectOneHand(h) {
       if (isPeace(h)) {
         if (dist(h[8], h[12]) < palmSize(h) * 0.42) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff" };
         if (dist(h[8], h[12]) > palmSize(h) * 0.65) return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff" };
@@ -316,8 +389,9 @@
 
     function detect(hs,face){
       const now = performance.now();
-      if (fusion) return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
-      if (now < purpleUntil) return { char: "Satoru Gojo", title: "HOLLOW TECHNIQUE: PURPLE", bg: "#9333ea", text: "#ffffff" };
+      const gojoRes = processGojoTechniques(hs, now);
+      if (gojoRes) return gojoRes;
+
       if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
       if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
@@ -350,7 +424,7 @@
 
     function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
       ctx.save();
-      const r = radius + Math.sin(performance.now() * 0.015) * pulse;
+      const r = Math.max(4, radius + Math.sin(performance.now() * 0.015) * pulse);
       const grad = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
       grad.addColorStop(0, "#ffffff");
       grad.addColorStop(0.32, innerColor);
@@ -364,6 +438,24 @@
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    }
+
+    function drawPurpleAura(px, py, radius, now) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(216, 180, 254, 0.7)";
+      ctx.lineWidth = radius * 0.05;
+      ctx.beginPath();
+      ctx.arc(px, py, radius * 1.16 + Math.sin(now * 0.02) * 5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      for (let i = 0; i < 6; i++) {
+        const ang = now * 0.008 + (i * Math.PI * 2) / 6;
+        const ox = px + Math.cos(ang) * (radius * 1.18);
+        const oy = py + Math.sin(ang) * (radius * 1.18);
+        drawOrb(ox, oy, radius * 0.14, "#f5d0fe", "#a855f7");
+      }
+      ctx.restore();
+      drawOrb(px, py, radius, "#c084fc", "#7e22ce", 4);
     }
 
     function drawLightningArc(x1, y1, x2, y2, color) {
@@ -385,7 +477,6 @@
       ctx.stroke();
       ctx.restore();
     }
-
     async function predict(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
       if(video.currentTime!==lastT){
@@ -396,29 +487,33 @@
         const face=faceRes.faceLandmarks&&faceRes.faceLandmarks.length?faceRes.faceLandmarks[0]:null;
         const lms=smoothLandmarks(res.landmarks);
 
+        const gojoActive = fusion || launchedPurple || now < purpleUntil || now < nukeUntil || (blueOrb && now <= blueOrb.until);
+
         if(lms.length===2){twoHandLock=true;oneHandHold=0;lastHands=lms;}
         else if(lms.length===1){
           if(twoHandLock){
-            if(detectOneHand(lms[0])){oneHandHold++;if(oneHandHold>=6){twoHandLock=false;oneHandHold=0;}}
+            if(detectOneHand(lms[0]) || gojoActive){oneHandHold++;if(oneHandHold>=5){twoHandLock=false;oneHandHold=0;}}
             else oneHandHold=0;
           }
         }else{twoHandLock=false;oneHandHold=0;}
 
-        const displayHands=(twoHandLock&&lms.length===1&&lastHands.length===2)?lastHands:lms;
+        const displayHands=(twoHandLock&&lms.length===1&&lastHands.length===2&&!gojoActive)?lastHands:lms;
         statusText.textContent=`Status: Ready! Hands: ${twoHandLock?2:lms.length} | Face: ${face?"Tracked":"None"}`;
         updateCombo(lms);
         updateFnafCombo(lms,face);
         updateJackpotPump(lms);
 
         const raw=detect(lms,face),rn=raw?raw.title:"";
+        const instantGojo = raw && raw.char === "Satoru Gojo";
         if(rn){
           miss=0;
           if(rn===cand){
             hold++;
-            if(hold>=2||raw.fire||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!"||rn==="HOLLOW TECHNIQUE: PURPLE"||rn==="CONVERGENCE...") act=raw;
+            if(hold>=2||raw.fire||instantGojo||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!") act=raw;
           }else{
             cand=rn;
             hold=1;
+            if(instantGojo) act=raw;
           }
         }else{
           miss++;
@@ -428,6 +523,12 @@
         if(act&&act.cry){
           if(!cryPlaying){cryPlaying=true;cryAudio.currentTime=0;cryAudio.volume=0.8;cryAudio.play().catch(()=>{});}
         }else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
+
+        ctx.save();
+        if (now < nukeUntil) {
+          const shake = Math.max(0, 14 * (1 - (now - (nukeUntil - 4800)) / 4800));
+          ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        }
 
         if(act){
           let bg=act.bg,t=act.bg+"66";
@@ -454,11 +555,54 @@
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
 
-        // 1. Orbital Spiral Collision with Lightning Arcs
-        if (fusion) {
+        if (now < nukeUntil) {
+          const elapsed = now - (nukeUntil - 4800);
+          const grow = Math.min(1, elapsed / 450);
+          const nukeRadius = 90 + grow * 195 + Math.sin(now * 0.03) * 10;
+
+          for (let rIdx = 1; rIdx <= 3; rIdx++) {
+            const ringR = ((now * 0.35 + rIdx * 110) % 340);
+            ctx.save();
+            ctx.strokeStyle = `rgba(233, 213, 255, ${1 - ringR / 340})`;
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(nukeCenter.x, nukeCenter.y, ringR, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          drawPurpleAura(nukeCenter.x, nukeCenter.y, nukeRadius, now);
+        }
+        else if (launchedPurple) {
+          const lt = Math.min(1, (now - launchedPurple.start) / launchedPurple.dur);
+          const ease = lt * lt;
+          const lx = launchedPurple.x + launchedPurple.vx * ease;
+          const ly = launchedPurple.y + launchedPurple.vy * ease;
+          const lRadius = 64 + ease * 260;
+
+          ctx.save();
+          ctx.strokeStyle = `rgba(243, 232, 255, ${0.8 * (1 - lt * 0.5)})`;
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 12; i++) {
+            const ang = (i * Math.PI * 2) / 12 + lt * 2;
+            ctx.beginPath();
+            ctx.moveTo(lx + Math.cos(ang) * (lRadius * 0.85), ly + Math.sin(ang) * (lRadius * 0.85));
+            ctx.lineTo(lx + Math.cos(ang) * (lRadius * 1.45), ly + Math.sin(ang) * (lRadius * 1.45));
+            ctx.stroke();
+          }
+          ctx.restore();
+
+          drawPurpleAura(lx, ly, lRadius, now);
+
+          if (lt >= 1) {
+            shockwave = { x: lx, y: ly, start: now, dur: 500 };
+            launchedPurple = null;
+          }
+        }
+        else if (fusion) {
           const t = Math.min(1, (now - fusion.start) / fusion.dur);
           const ease = t * t * (3 - 2 * t);
-          const swirlAngle = t * Math.PI * 2.2; // Spiral twist as they collide
+          const swirlAngle = t * Math.PI * 2.2;
           const swirlRadius = (1 - ease) * 32;
 
           const baseBx = fusion.bx + (fusion.mx - fusion.bx) * ease;
@@ -471,51 +615,28 @@
           const curRx = baseRx - Math.cos(swirlAngle) * swirlRadius;
           const curRy = baseRy - Math.sin(swirlAngle) * swirlRadius;
 
-          // Crackling purple & white energy arcs between Blue and Red
           drawLightningArc(curBx, curBy, curRx, curRy, "#e879f9");
           drawLightningArc(curBx, curBy, curRx, curRy, "#ffffff");
 
-          // Orbs swell slightly right before impact
           drawOrb(curBx, curBy, 38 + t * 8, "#38bdf8", "#1d4ed8", 3);
           drawOrb(curRx, curRy, 26 + t * 8, "#f87171", "#b91c1c", 3);
 
           if (t >= 1) {
             shockwave = { x: fusion.mx, y: fusion.my, start: now, dur: 520 };
+            purplePos = { x: fusion.mx, y: fusion.my };
             fusion = null;
-            purpleUntil = now + 4500;
+            purpleUntil = now + 5500;
           }
         }
-        // 2. Hollow Purple with Orbiting Energy Sparks
         else if (now < purpleUntil) {
-          const target = displayHands.length ? displayHands[0][8] : { x: 0.5, y: 0.5 };
-          const px = target.x * canvas.width;
-          const py = target.y * canvas.height;
-
-          // Swirling purple energy ring + orbiting sparks
-          ctx.save();
-          ctx.strokeStyle = "rgba(216, 180, 254, 0.65)";
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.arc(px, py, 74 + Math.sin(now * 0.02) * 5, 0, Math.PI * 2);
-          ctx.stroke();
-
-          for (let i = 0; i < 6; i++) {
-            const ang = now * 0.008 + (i * Math.PI * 2) / 6;
-            const ox = px + Math.cos(ang) * 76;
-            const oy = py + Math.sin(ang) * 76;
-            drawOrb(ox, oy, 9, "#f5d0fe", "#a855f7");
+          drawPurpleAura(purplePos.x, purplePos.y, 64, now);
+          if (secondPurpleActive) {
+            drawLightningArc(purplePos.x, purplePos.y, secondPurplePos.x, secondPurplePos.y, "#f0abfc");
+            drawPurpleAura(secondPurplePos.x, secondPurplePos.y, 64, now);
           }
-          ctx.restore();
-
-          drawOrb(px, py, 64, "#c084fc", "#7e22ce", 4);
         }
-        // 3. Individual Blue / Red Orbs
         else {
           if (blueOrb && now <= blueOrb.until) {
-            if (displayHands.length) {
-              blueOrb.x = displayHands[0][8].x * canvas.width;
-              blueOrb.y = displayHands[0][8].y * canvas.height;
-            }
             drawOrb(blueOrb.x, blueOrb.y, 38, "#38bdf8", "#1d4ed8", 2.5);
           }
           if (redOrb && now <= redOrb.until) {
@@ -523,28 +644,27 @@
           }
         }
 
-        // Impact Shockwave Ring & Screen Flash on Collision
         if (shockwave) {
           const st = (now - shockwave.start) / shockwave.dur;
           if (st >= 1) {
             shockwave = null;
           } else {
             ctx.save();
-            // Brief white-purple flash on impact
             if (st < 0.25) {
-              ctx.fillStyle = `rgba(243, 232, 255, ${(0.25 - st) * 2.4})`;
+              ctx.fillStyle = `rgba(243, 232, 255, ${(0.25 - st) * (shockwave.mega ? 3.5 : 2.4)})`;
               ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
-            // Expanding shockwave ring
-            const ringR = 25 + st * 240;
+            const ringR = 25 + st * (shockwave.mega ? 420 : 240);
             ctx.strokeStyle = `rgba(216, 180, 254, ${1 - st})`;
-            ctx.lineWidth = (1 - st) * 14;
+            ctx.lineWidth = (1 - st) * (shockwave.mega ? 22 : 14);
             ctx.beginPath();
             ctx.arc(shockwave.x, shockwave.y, ringR, 0, Math.PI * 2);
             ctx.stroke();
             ctx.restore();
           }
         }
+
+        ctx.restore();
       }
       requestAnimationFrame(predict);
     }
@@ -552,4 +672,4 @@
 </body>
 </html>
 
-
+    
