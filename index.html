@@ -94,6 +94,10 @@
     let personaEye = { x: 0.5, y: 0.4 };
 
     let kfcUntil = 0;
+        let cleavePrevTip = null;
+    let cleaveSlashes = []; // { x1, y1, x2, y2, start, dur }
+    let cleaveUntil = 0;
+
     let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
     let isEnrolling = false;
     let enrollSamples = [];
@@ -650,6 +654,55 @@
             if (now < kfcUntil) return { char: "Noah", title: "DOMAIN EXPANSION: KFC PARKING LOT", bg: "#dc2626", text: "#facc15", isDomain: true, kfc: true };
 
       if(!hs.length)return null;
+      // Sukuna's Cleave: Fast air swipe with index & middle fingers pressed close together
+      if (hs.length >= 1) {
+        const h = hs[0];
+        const twoFingersTogether = isPeace(h) && dist(h[8], h[12]) < palmSize(h) * 0.46;
+        if (twoFingersTogether) {
+          const curTip = { x: (h[8].x + h[12].x) / 2, y: (h[8].y + h[12].y) / 2, t: now };
+          if (cleavePrevTip && now - cleavePrevTip.t < 150) {
+            const swipeDist = Math.hypot(curTip.x - cleavePrevTip.x, curTip.y - cleavePrevTip.y);
+            if (swipeDist > 0.055) {
+              const dx = curTip.x - cleavePrevTip.x;
+              const dy = curTip.y - cleavePrevTip.y;
+              const cx = curTip.x * canvas.width;
+              const cy = curTip.y * canvas.height;
+              const angle = Math.atan2(dy, dx);
+
+              // Main slash + 2 intersecting Cleave grid cuts
+              cleaveSlashes.push({
+                x1: cx - Math.cos(angle) * 240,
+                y1: cy - Math.sin(angle) * 240,
+                x2: cx + Math.cos(angle) * 240,
+                y2: cy + Math.sin(angle) * 240,
+                start: now,
+                dur: 550
+              });
+              for (let k = -1; k <= 1; k += 2) {
+                const perp = angle + (Math.PI / 2.4) * k;
+                cleaveSlashes.push({
+                  x1: cx + Math.cos(angle) * (k * 45) - Math.cos(perp) * 140,
+                  y1: cy + Math.sin(angle) * (k * 45) - Math.sin(perp) * 140,
+                  x2: cx + Math.cos(angle) * (k * 45) + Math.cos(perp) * 140,
+                  y2: cy + Math.sin(angle) * (k * 45) + Math.sin(perp) * 140,
+                  start: now,
+                  dur: 550
+                });
+              }
+              cleaveUntil = now + 900;
+            }
+          }
+          cleavePrevTip = curTip;
+        } else {
+          cleavePrevTip = null;
+        }
+      } else {
+        cleavePrevTip = null;
+      }
+
+      if (now < cleaveUntil) {
+        return { char: "Ryomen Sukuna", title: "CLEAVE!", bg: "#991b1b", text: "#ffffff" };
+      }
 
       const clashRes = findDomainClash(hs, face);
       if (clashRes) return clashRes;
@@ -774,6 +827,31 @@
         const jy = (Math.random() - 0.5) * 30;
         ctx.lineTo(x1 + (x2 - x1) * t + jx, y1 + (y2 - y1) * t + jy);
       }
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    function drawCleaveSlash(x1, y1, x2, y2, progress) {
+      ctx.save();
+      const alpha = Math.max(0, 1 - progress);
+      const width = (1 - progress) * 16 + 2;
+
+      // Outer crimson cursed energy cut
+      ctx.strokeStyle = `rgba(220, 38, 38, ${alpha})`;
+      ctx.lineWidth = width;
+      ctx.lineCap = "round";
+      ctx.shadowColor = "#ef4444";
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Razor-sharp white-hot core slash
+      ctx.strokeStyle = `rgba(255, 255, 255, ${alpha})`;
+      ctx.lineWidth = width * 0.35;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
       ctx.lineTo(x2, y2);
       ctx.stroke();
       ctx.restore();
@@ -1069,6 +1147,11 @@
           if (redOrb && now <= redOrb.until) {
             drawOrb(redOrb.x, redOrb.y, 32, "#f87171", "#b91c1c", 2.5);
           }
+        }
+        // Render Sukuna's Cleave air slashes
+        cleaveSlashes = cleaveSlashes.filter(s => now - s.start < s.dur);
+        for (const s of cleaveSlashes) {
+          drawCleaveSlash(s.x1, s.y1, s.x2, s.y2, (now - s.start) / s.dur);
         }
 
         if (shockwave) {
