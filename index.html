@@ -53,7 +53,7 @@
     <div id="domain-banner"></div>
   </div>
   <script type="module">
-        const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+           const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
@@ -122,6 +122,7 @@
       smoothLms = matched;
       return smoothLms;
     }
+
     startBtn.addEventListener("click",async()=>{
       startBtn.disabled=true;statusText.style.color="#00f0ff";statusText.textContent="Status: 1/4 Requesting camera & mic...";
       try{
@@ -142,6 +143,7 @@
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
+
 
     const palmSize=h=>Math.max(0.04,dist(h[0],h[9]));
     const isExtended=(h,tip,pip,mcp)=>dist(h[tip],h[0])>dist(h[pip],h[0])*1.08&&dist(h[tip],h[mcp])>palmSize(h)*0.4;
