@@ -84,7 +84,7 @@
     let yujiDomainUnlocked = false, prevFistPalm = 0, fistCooldownUntil = 0, punchEffect = null;
     let boogieUntil = 0, boogieCooldown = 0, zaWarudoUntil = 0, pendingSnap = false;
     let smoothLms = Array.of(), handMissFrames = 0;
-       let personaUntil = 0;
+          let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
 
     let kfcUntil = 0, nueUntil = 0, ragaUntil = 0, gear5Until = 0, groxUntil = 0, rikaUntil = 0;
     let shadowSummon = null;
@@ -94,7 +94,6 @@
     groxImg.src = "grox.png";
 
     const bigRagaAudio = new Audio("bigraga.mp3");
-        let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
           const personaAudio = new Audio("disturbingthepeace.mp3");
     let personaPlaying = false;
     personaAudio.addEventListener("ended", () => {
