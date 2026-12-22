@@ -84,6 +84,61 @@
     let smoothLms = [], handMissFrames = 0;
     let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
     let kfcUntil = 0;
+    let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
+    let isEnrolling = false, enrollSamples = [], lastSpokenVec = null, lastSpokenTime = 0;
+
+    const enrollBtn = document.getElementById("enroll-btn");
+    const voiceStatus = document.getElementById("voice-status");
+    if (voiceProfile && voiceStatus) voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah";
+
+    function getVoiceVector() {
+      if (!analyser) return null;
+      const bins = new Uint8Array(analyser.frequencyBinCount);
+      analyser.getByteFrequencyData(bins);
+      let energy = 0, weightedSum = 0;
+      const vec = [];
+      for (let i = 2; i < 42; i++) {
+        energy += bins[i];
+        weightedSum += i * bins[i];
+        vec.push(bins[i]);
+      }
+      if (energy < 350) return null;
+      const centroid = weightedSum / energy;
+      const norm = Math.hypot(...vec) || 1;
+      return { centroid, unit: vec.map(v => v / norm) };
+    }
+
+    function matchesNoahVoice(liveVec) {
+      if (!voiceProfile || !liveVec) return true;
+      let dot = 0;
+      for (let i = 0; i < liveVec.unit.length; i++) dot += liveVec.unit[i] * voiceProfile.unit[i];
+      const pitchDiff = Math.abs(liveVec.centroid - voiceProfile.centroid);
+      return dot > 0.72 && pitchDiff < 8.5;
+    }
+
+    if (enrollBtn) {
+      enrollBtn.addEventListener("click", () => {
+        if (!analyser) { voiceStatus.textContent = "Start Camera & Mic first!"; return; }
+        isEnrolling = true; enrollSamples = []; enrollBtn.disabled = true;
+        voiceStatus.textContent = "🎙️ Say 'Domain Expansion' normally now (2s)...";
+        setTimeout(() => {
+          isEnrolling = false; enrollBtn.disabled = false;
+          if (enrollSamples.length >= 3) {
+            const avgCentroid = enrollSamples.reduce((s, v) => s + v.centroid, 0) / enrollSamples.length;
+            const avgUnit = enrollSamples[0].unit.map((_, idx) => enrollSamples.reduce((s, v) => s + v.unit[idx], 0) / enrollSamples.length);
+            const norm = Math.hypot(...avgUnit) || 1;
+            voiceProfile = { centroid: avgCentroid, unit: avgUnit.map(v => v / norm) };
+            localStorage.setItem("noahVoiceProfile", JSON.stringify(voiceProfile));
+            voiceStatus.textContent = "Voice Lock: 🔒 Locked to Noah!";
+          } else {
+            localStorage.removeItem("noahVoiceProfile");
+            voiceProfile = null;
+            voiceStatus.textContent = "Voice Lock: 🔓 Cleared (Open)";
+          }
+        }, 2100);
+      });
+    }
+
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec) {
       const rec = new SpeechRec();
