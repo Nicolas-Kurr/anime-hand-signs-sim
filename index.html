@@ -94,6 +94,7 @@
     groxImg.src = "grox.png";
 
     const bigRagaAudio = new Audio("bigraga.mp3");
+        const personaAudio = new Audio("disturbingthepeace.mp3");
     function triggerBigRagaMeme() {
       ragaUntil = performance.now() + 7500;
       bigRagaAudio.currentTime = 0;
@@ -187,7 +188,15 @@
           if (voiceStatus && !isEnrolling) {
             voiceStatus.textContent = `${voiceProfile ? "🔒" : "🔓"} Heard: "${transcript}"`;
           }
-          if (transcript.includes("persona")) personaUntil = now + 2600;
+                   if (transcript.includes("persona")) {
+            if (now > personaUntil - 800) {
+              personaAudio.currentTime = 0;
+              personaAudio.volume = 0.85;
+              personaAudio.play().catch(() => {});
+            }
+            personaUntil = now + 3800;
+          }
+
           if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) zaWarudoUntil = now + 4200;
           if (transcript.includes("infinity")) infinityUntil = now + 7000;
           if (transcript.includes("gear 5") || transcript.includes("gear five")) gear5Until = now + 7500;
