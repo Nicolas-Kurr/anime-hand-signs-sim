@@ -191,7 +191,15 @@
           if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) zaWarudoUntil = now + 4200;
           if (transcript.includes("infinity")) infinityUntil = now + 7000;
           if (transcript.includes("gear 5") || transcript.includes("gear five")) gear5Until = now + 7500;
-          if (transcript.includes("ayo chill") || transcript.includes("aight bet") || transcript.includes("alright bet")) groxUntil = now + 6500;
+                   const groxTriggers = Array.of(
+            "ayo chill", "a yo chill", "yo chill", "ay yo chill", "ayo, chill",
+            "aight bet", "alright bet", "all right bet", "i bet", "tight bet", "aight",
+            "grox"
+          );
+          if (groxTriggers.some(phrase => transcript.includes(phrase))) {
+            groxUntil = now + 6500;
+          }
+
           if (transcript.includes("i have potential")) triggerBigRagaMeme();
           if (transcript.includes("snap")) pendingSnap = true;
           if (transcript.includes("domain expansion")) {
