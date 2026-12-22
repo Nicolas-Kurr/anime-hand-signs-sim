@@ -43,13 +43,13 @@
       <div>📸 <b>Screenshot:</b> Say "Snap"</div>
       <div>👊⚡ <b>Punch Forward:</b> Divergent Fist (80%) / <b>Black Flash</b> (20% → 50% after Yuji Domain)</div>
       <div>🐺 <b>Megumi:</b> 2 index up, thumbs close</div>
+      <div>🦅⚡ <b>Nue:</b> Cross open hands like wings, thumbs locked</div>
       <div>💍 <b>Yuta:</b> 2 index up, hands close</div>
       <div>🎰 <b>Hakari:</b> Tight OK sign + open hand</div>
       <div>🌋 <b>Jogo:</b> 1 index up + 1 fist</div>
       <div>👊 <b>Yuji:</b> Both palms open, thumbs touch</div>
       <div>👐 <b>Mahito:</b> Double thumbs-up fists</div>
       <div>🌊 <b>Dagon:</b> 1-hand Shaka</div>
-      <div>🍗 <b>Noah:</b> Say "Domain Expansion"</div>
     </div>
   </div>
   <div id="container">
@@ -84,6 +84,9 @@
     let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
 
     let kfcUntil = 0;
+        let nueUntil = 0;
+    let domainShards = [];
+
     let voiceProfile = JSON.parse(localStorage.getItem("noahVoiceProfile") || "null");
     let isEnrolling = false, enrollSamples = [], lastSpokenVec = null, lastSpokenTime = 0;
 
@@ -509,7 +512,12 @@
         if (tD < avgPalm * 1.35 && iD < avgPalm * 2.5) return { char: "Megumi Fushiguro", title: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff", isDomain: true, score: Math.max(0.6, 1.5 - (tD / (avgPalm * 1.35))) };
         if (iD >= avgPalm * 0.55) return { char: "Yuta Okkotsu", title: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff", isDomain: true, score: Math.max(0.6, 1.5 - (paD / (avgPalm * 3.2))) };
       }
-
+      // Megumi's Nue: Both palms open like wings, thumbs interlocked, wrists close together
+      if (isOpen(a) && isOpen(b) && tD < avgPalm * 0.65 && dist(a[0], b[0]) < avgPalm * 1.15 && iD > avgPalm * 1.4) {
+        nueUntil = performance.now() + 2600;
+        return { char: "Megumi Fushiguro", title: "🦅⚡ NUE! (TEN SHADOWS)", bg: "#312e81", text: "#facc15" };
+      }
+fou
       if (isOpen(a) && isOpen(b) && tD < avgPalm * 1.0 && iD > avgPalm * 0.75) {
         yujiDomainUnlocked = true;
         return { char: "Yuji Itadori", title: "DOMAIN EXPANSION (50% BLACK FLASH UNLOCKED)", bg: "#eab308", text: "#000000", isDomain: true, score: Math.max(0.6, 1.5 - (tD / avgPalm)) };
@@ -568,12 +576,50 @@
         const res = detectOneHand(hs[i], false);
         if (res && res.isDomain && !foundDomains.has(res.title)) { foundDomains.set(res.title, res); usedHands.add(i); }
       }
-      if (foundDomains.size >= 2) {
+          if (foundDomains.size >= 2) {
         const list = Array.from(foundDomains.values());
-        return { char: list.map(d => d.char).join(" VS "), title: `⚡ DOMAIN CLASH: ${list.map(d => d.title).join(" VS ")} ⚡`, bg: list[0].bg || "#7e22ce", text: "#ffffff", clash: list };
+        const totalScore = list.reduce((s, d) => s + (d.score || 1), 0) || 1;
+        list.sort((a, b) => (b.score || 1) - (a.score || 1));
+
+        const topShare = (list[0].score || 1) / totalScore;
+        if (topShare >= 0.64 && domainShards.length === 0) {
+          const loserCol = list[1].bg || "#dc2626";
+          const startX = canvas.width * topShare;
+          for (let i = 0; i < 36; i++) {
+            const sx = startX + Math.random() * (canvas.width - startX);
+            const sy = Math.random() * canvas.height;
+            domainShards.push({
+              x: sx,
+              y: sy,
+              vx: 2 + Math.random() * 6,
+              vy: -2 + Math.random() * 5,
+              rot: Math.random() * Math.PI * 2,
+              vrot: (Math.random() - 0.5) * 0.18,
+              size: 18 + Math.random() * 28,
+              color: loserCol,
+              alpha: 1.0
+            });
+          }
+          // Winner immediately claims the entire screen (no burnout!)
+          return {
+            char: list[0].char,
+            title: `💥 DOMAIN SHATTERED! ${list[0].title} WINS!`,
+            bg: list[0].bg,
+            text: list[0].text,
+            isDomain: true,
+            score: list[0].score
+          };
+        }
+
+        return {
+          char: list.map(d => d.char).join(" VS "),
+          title: `⚡ DOMAIN CLASH: ${list.map(d => d.title).join(" VS ")} ⚡`,
+          bg: list[0].bg || "#7e22ce",
+          text: "#ffffff",
+          clash: list
+        };
       }
-      return null;
-    }
+
 
     function detect(hs,face){
       const now = performance.now();
@@ -593,6 +639,7 @@
 
       if (now < boogieUntil) return { char: "Aoi Todo", title: "👏 BOOGIE WOOGIE!", bg: "#0284c7", text: "#ffffff" };
       if (now < zaWarudoUntil) return { char: "DIO", title: "⏱️ ZA WARUDO! (TIME STOP)", bg: "#eab308", text: "#000000" };
+      if (now < nueUntil) return { char: "Megumi Fushiguro", title: "🦅⚡ NUE! (TEN SHADOWS)", bg: "#312e81", text: "#facc15" };
       if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
       if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
@@ -825,6 +872,85 @@
       ctx.font = "italic 900 54px system-ui, sans-serif"; ctx.fillStyle = "#000000"; ctx.fillText("PERSONA!", -4, -3); ctx.fillStyle = "#ffffff"; ctx.fillText("PERSONA!", -9, -8);
       ctx.restore(); ctx.restore();
     }
+    function drawNue(hands, now) {
+      let cx = canvas.width * 0.5, cy = canvas.height * 0.35, span = 190;
+      if (hands && hands.length >= 2) {
+        cx = ((hands[0][9].x + hands[1][9].x) * 0.5) * canvas.width;
+        cy = ((hands[0][9].y + hands[1][9].y) * 0.5) * canvas.height - 70;
+        span = Math.max(150, Math.abs(hands[0][8].x - hands[1][8].x) * canvas.width * 1.15);
+      }
+      const flap = Math.sin(now * 0.018) * 28;
+
+      ctx.save();
+      // Shadow-ink winged silhouette of Nue
+      ctx.fillStyle = "rgba(30, 27, 75, 0.88)";
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 4;
+
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - 22);
+      // Left wing
+      ctx.quadraticCurveTo(cx - span * 0.55, cy - 95 + flap, cx - span, cy - 15 + flap);
+      ctx.quadraticCurveTo(cx - span * 0.55, cy + 25, cx - 22, cy + 18);
+      // Tail
+      ctx.lineTo(cx, cy + 52);
+      // Right wing
+      ctx.lineTo(cx + 22, cy + 18);
+      ctx.quadraticCurveTo(cx + span * 0.55, cy + 25, cx + span, cy - 15 + flap);
+      ctx.quadraticCurveTo(cx + span * 0.55, cy - 95 + flap, cx, cy - 22);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing golden owl-mask eyes
+      drawOrb(cx - 14, cy - 6, 10, "#ffffff", "#facc15", 1);
+      drawOrb(cx + 14, cy - 6, 10, "#ffffff", "#facc15", 1);
+
+      // Arcing golden lightning strikes from Nue's wings
+      if (Math.random() > 0.35) {
+        const targetX = cx + (Math.random() - 0.5) * span * 2.2;
+        const targetY = Math.min(canvas.height - 20, cy + 180 + Math.random() * 240);
+        drawLightningArc(cx + (Math.random() > 0.5 ? span * 0.6 : -span * 0.6), cy + flap * 0.5, targetX, targetY, "#facc15", 4);
+        drawLightningArc(cx, cy + 20, targetX, targetY, "#ffffff", 2);
+      }
+      ctx.restore();
+    }
+
+    function drawDomainShards() {
+      if (!domainShards.length) return;
+      ctx.save();
+      for (let i = domainShards.length - 1; i >= 0; i--) {
+        const s = domainShards[i];
+        s.x += s.vx;
+        s.y += s.vy;
+        s.vy += 0.45; // Gravity pull
+        s.rot += s.vrot;
+        s.alpha -= 0.018;
+
+        if (s.alpha <= 0 || s.y > canvas.height + 60) {
+          domainShards.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.rotate(s.rot);
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        ctx.fillStyle = s.color;
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+
+        ctx.beginPath();
+        ctx.moveTo(0, -s.size);
+        ctx.lineTo(s.size * 0.85, s.size * 0.6);
+        ctx.lineTo(-s.size * 0.75, s.size * 0.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
 
     function takeSnapScreenshot() {
       if (!video.videoWidth) return;
@@ -938,6 +1064,8 @@
         }
         if (now < infinityUntil) drawInfinityAura(faces, displayHands, now);
         if (now < zaWarudoUntil) drawZaWarudo(now);
+       if (now < nueUntil) drawNue(displayHands, now);
+        if (domainShards.length > 0) drawDomainShards();
         if (punchEffect && now - punchEffect.start < punchEffect.dur) drawPunchVisual(punchEffect, now);
 
         if (now < fugaBlastUntil) {
