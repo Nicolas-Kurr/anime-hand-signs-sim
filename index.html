@@ -20,7 +20,6 @@
     #domain-banner{position:absolute;bottom:20px;width:100%;text-align:center;font-size:2rem;font-weight:900;letter-spacing:2px;text-transform:uppercase;pointer-events:none;text-shadow:0 3px 14px rgba(0,0,0,.85)}
   </style>
 </head>
-
 <body>
   <div id="ui">
     <h2>JJK Domain Expansion & Jutsu (Full Anime Edition)</h2>
@@ -62,8 +61,7 @@
     <div id="domain-banner"></div>
   </div>
   <script type="module">
-
-            const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
+        const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
     const FACE_MOD=["https:/",HOST,"mediapipe-models","face_landmarker","face_landmarker","float16","1","face_landmarker.task"].join("/");
@@ -140,7 +138,6 @@
         }, 2100);
       });
     }
-
     const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (SpeechRec) {
       const rec = new SpeechRec();
@@ -291,8 +288,7 @@
         }
       }
     }
-
-      function startFusion(bx, by, rx, ry, now) {
+    function startFusion(bx, by, rx, ry, now) {
       const sep = Math.hypot(bx - rx, by - ry);
       const startBx = sep < 140 ? Math.min(canvas.width - 70, rx + 160) : bx;
       fusion = { bx: startBx, by, rx, ry, mx: (startBx + rx) / 2, my: (by + ry) / 2, start: now, dur: 560 };
@@ -393,8 +389,141 @@
       if (redOrb && now <= redOrb.until) return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
       return null;
     }
+    function processFuga(hs, now) {
+      if (now < fugaBlastUntil) return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+      if (fugaArrow) {
+        if (now - fugaArrow.start < fugaArrow.dur) return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+        fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
+        fugaBlastUntil = now + 3500;
+        shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
+        fugaArrow = null;
+        return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+      }
+      if (fugaBow && now - fugaBow.lastT > 1200) fugaBow = null;
 
-         function getBlowPower(){
+      if (hs.length >= 2) {
+        const [a, b] = hs, avgPalm = (palmSize(a) + palmSize(b)) / 2, paD = dist(a[9], b[9]), horizDx = Math.abs(a[9].x - b[9].x);
+        if (paD < avgPalm * 1.35 && a[9].y < 0.68 && b[9].y < 0.68 && !isSukunaHand(a) && !isSukunaHand(b) && !isIdxOnly(a) && !isIdxOnly(b)) {
+          fugaClaspT = now;
+          fugaBow = { fx: a[9].x * canvas.width, fy: a[9].y * canvas.height, bx: b[9].x * canvas.width, by: b[9].y * canvas.height, lastT: now };
+          return { char: "Ryomen Sukuna", title: "■ OPEN... (PULL HANDS APART TO DRAW BOW)", bg: "#ea580c", text: "#ffffff" };
+        }
+        if (now - fugaClaspT < 2200 && horizDx > avgPalm * 2.6) {
+          fugaBow = { fx: a[9].x * canvas.width, fy: a[9].y * canvas.height, bx: b[9].x * canvas.width, by: b[9].y * canvas.height, lastT: now };
+          if (horizDx > avgPalm * 3.6 || (isOpen(a) && isOpen(b))) {
+            const angle = Math.atan2(fugaBow.fy - fugaBow.by, fugaBow.fx - fugaBow.bx);
+            const endX = Math.max(80, Math.min(canvas.width - 80, fugaBow.fx + Math.cos(angle) * 760));
+            const endY = Math.max(80, Math.min(canvas.height - 80, fugaBow.fy + Math.sin(angle) * 760));
+            fugaArrow = { x: fugaBow.fx, y: fugaBow.fy, endX, endY, angle, start: now, dur: 340 };
+            fugaBow = null; fugaClaspT = 0;
+            return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+          }
+          return { char: "Ryomen Sukuna", title: "■ FUGA... (STRETCH WIDE OR OPEN PALMS)", bg: "#ea580c", text: "#ffffff" };
+        }
+      }
+      return null;
+    }
+
+    function processCleaveAndPunch(hs, now) {
+      if (cleaveSlashes.length > 0 && now - lastCleaveTime > 2000) { cleaveSlashes = []; cleaveComboCount = 0; }
+      let bladeFound = false;
+      for (const h of hs) {
+        const pSize = palmSize(h);
+        if (isExtended(h, 8, 6, 5) && isExtended(h, 12, 10, 9) && isCurled(h, 16, 14) && isCurled(h, 20, 18) && dist(h[8], h[12]) < pSize * 0.58) {
+          bladeFound = true;
+          const curTip = { x: (h[8].x + h[12].x) / 2, y: (h[8].y + h[12].y) / 2, t: now };
+          if (cleavePrevTip && now - cleavePrevTip.t < 220) {
+            const swipeDist = Math.hypot(curTip.x - cleavePrevTip.x, curTip.y - cleavePrevTip.y);
+            if (swipeDist > Math.max(0.025, pSize * 0.26) && now - lastCleaveTime > 150) {
+              ivHoldFrames = 0;
+              if (cleaveComboCount >= 5 || now - lastCleaveTime > 2000) { cleaveSlashes = []; cleaveComboCount = 1; }
+              else cleaveComboCount++;
+              lastCleaveTime = now;
+              const angle = Math.atan2(curTip.y - cleavePrevTip.y, curTip.x - cleavePrevTip.x);
+              const cx = curTip.x * canvas.width, cy = curTip.y * canvas.height;
+              const shiftDir = (cleaveComboCount % 2 === 0 ? 1 : -1) * (20 + cleaveComboCount * 8);
+              cleaveSlashes.push({ x1: cx - Math.cos(angle) * 900, y1: cy - Math.sin(angle) * 900, x2: cx + Math.cos(angle) * 900, y2: cy + Math.sin(angle) * 900, angle, cx, cy, offset: shiftDir, start: now });
+              cleaveUntil = now + (cleaveComboCount === 5 ? 950 : 1800);
+            }
+          }
+          cleavePrevTip = curTip;
+          break;
+        }
+      }
+      if (!bladeFound) cleavePrevTip = null;
+      if (now < cleaveUntil && cleaveSlashes.length > 0) {
+        return { char: "Ryomen Sukuna", title: cleaveComboCount === 5 ? "CLEAVE! (5x MAX COMBO!)" : `CLEAVE! (${cleaveComboCount}/5 COMBO)`, bg: "#991b1b", text: "#ffffff" };
+      }
+
+      if (hs.length === 1 && isFist(hs[0])) {
+        const f = hs[0], curPalm = palmSize(f);
+        if (prevFistPalm > 0 && curPalm > prevFistPalm * 1.18 && now > fistCooldownUntil) {
+          fistCooldownUntil = now + 220;
+          const isBlackFlash = Math.random() < (yujiDomainUnlocked ? 0.50 : 0.20);
+          punchEffect = { type: isBlackFlash ? "BLACK_FLASH" : "DIVERGENT_FIST", x: f[9].x * canvas.width, y: f[9].y * canvas.height, start: now, dur: isBlackFlash ? 1100 : 850 };
+          prevFistPalm = curPalm;
+        } else {
+          prevFistPalm = prevFistPalm === 0 ? curPalm : Math.min(curPalm, prevFistPalm + (curPalm - prevFistPalm) * 0.25);
+        }
+      } else prevFistPalm = 0;
+
+      if (punchEffect && now - punchEffect.start < punchEffect.dur) {
+        return punchEffect.type === "BLACK_FLASH"
+          ? { char: "Yuji Itadori", title: "⚡ BLACK FLASH! ⚡", bg: "#09090b", text: "#ef4444" }
+          : { char: "Yuji Itadori", title: "DIVERGENT FIST!", bg: "#0284c7", text: "#ffffff" };
+      }
+      punchEffect = null;
+      return null;
+    }
+    function detectOneHand(h, countHold = true) {
+      const pSize = palmSize(h);
+      if (isPeace(h)) {
+        const tipDist = dist(h[8], h[12]);
+        if (tipDist < pSize * 0.45) {
+          if (countHold) ivHoldFrames++;
+          if (!countHold || ivHoldFrames >= 8) return { char: "Satoru Gojo", title: "INFINITE VOID", bg: "#0055ff", text: "#ffffff", isDomain: true, score: Math.max(0.5, 1.5 - (tipDist / (pSize * 0.45))) };
+          return null;
+        }
+        if (tipDist > pSize * 0.62) {
+          if (countHold) ivHoldFrames = 0;
+          return { char: "Custom Secret", title: "GOAL OF THE GODS", rainbow: true, text: "#ffffff", isDomain: true, score: Math.min(1.5, tipDist / pSize) };
+        }
+      }
+      if (countHold) ivHoldFrames = 0;
+      if (isShaka(h)) return { char: "Dagon", title: "HORIZON OF THE CAPTIVATING SKANDHA", bg: "#06b6d4", text: "#000000", isDomain: true, score: Math.min(1.5, dist(h[4], h[20]) / (pSize * 1.4)) };
+      return null;
+    }
+
+    function detectPair(a, b, face, checkCry = true) {
+      const mD = dist(a[12], b[12]), rD = dist(a[16], b[16]), iD = dist(a[8], b[8]), tD = dist(a[4], b[4]), paD = dist(a[9], b[9]);
+      const avgPalm = (palmSize(a) + palmSize(b)) / 2;
+
+      if (checkCry && fnafStep === 0 && isCryingOnCheeks([a, b], face)) return { char: "Ironmouse", title: "CRY FOR ME!", bg: "#f472b6", text: "#ffffff", cry: true };
+      if (isSukunaHand(a) && isSukunaHand(b) && mD < avgPalm * 1.45 && rD < avgPalm * 1.45) return { char: "Ryomen Sukuna", title: "MALEVOLENT SHRINE", bg: "#dc2626", text: "#ffffff", isDomain: true, score: Math.max(0.6, 1.6 - ((mD + rD) / (avgPalm * 2.5))) };
+      if ((isOk(a) && isOpen(b) && !isOk(b)) || (isOk(b) && isOpen(a) && !isOk(a))) return { char: "Kinji Hakari", title: "IDLE DEATH GAMBLE", bg: "#22c55e", text: "#000000", isDomain: true, score: 1.05 };
+      if ((isOpen(a) && dist(b[9], a[0]) < avgPalm * 1.35) || (isOpen(b) && dist(a[9], b[0]) < avgPalm * 1.35)) return { char: "Kakashi / Sasuke", title: "CHIDORI!", zap: true, text: "#ffffff" };
+      if ((isOpen(a) && a[9].y > 0.65 && isFist(b)) || (isOpen(b) && b[9].y > 0.65 && isFist(a))) return { char: "Naruto / Jiraiya", title: "SUMMONING JUTSU!", bg: "#991b1b", text: "#ffffff" };
+      if ((isIdxOnly(a) && isFist(b)) || (isIdxOnly(b) && isFist(a))) return { char: "Jogo", title: "COFFIN OF THE IRON MOUNTAIN", bg: "#f97316", text: "#000000", isDomain: true, score: 1.0 };
+
+      if (isIdxOnly(a) && isIdxOnly(b) && paD < avgPalm * 3.2) {
+        if (tD < avgPalm * 1.35 && iD < avgPalm * 2.5) return { char: "Megumi Fushiguro", title: "CHIMERA SHADOW GARDEN", bg: "#000000", text: "#ffffff", isDomain: true, score: Math.max(0.6, 1.5 - (tD / (avgPalm * 1.35))) };
+        if (iD >= avgPalm * 0.55) return { char: "Yuta Okkotsu", title: "AUTHENTIC MUTUAL LOVE", bg: "#7e22ce", text: "#ffffff", isDomain: true, score: Math.max(0.6, 1.5 - (paD / (avgPalm * 3.2))) };
+      }
+
+      if (isOpen(a) && isOpen(b) && tD < avgPalm * 1.0 && iD > avgPalm * 0.75) {
+        yujiDomainUnlocked = true;
+        return { char: "Yuji Itadori", title: "DOMAIN EXPANSION (50% BLACK FLASH UNLOCKED)", bg: "#eab308", text: "#000000", isDomain: true, score: Math.max(0.6, 1.5 - (tD / avgPalm)) };
+      }
+      if (isCupped(a) && isCupped(b) && Math.abs(a[9].x - b[9].x) < avgPalm * 2.1 && Math.abs(a[9].y - b[9].y) > avgPalm * 0.55 && Math.abs(a[9].y - b[9].y) < avgPalm * 3.4) return { char: "Naruto Uzumaki", title: "RASENGAN!", bg: "#38bdf8", text: "#000000" };
+      if (isFist(a) && isFist(b) && paD < avgPalm * 1.9) {
+        const thUp = a[4].y < a[5].y - .028 && b[4].y < b[5].y - .028, thDn = a[4].y > a[5].y - .01 && b[4].y > b[5].y - .01;
+        if (thUp) return { char: "Mahito", title: "SELF-EMBODIMENT OF PERFECTION", bg: "#ffffff", text: "#000000", isDomain: true, score: Math.max(0.6, 1.5 - (paD / (avgPalm * 1.9))) };
+        if (thDn) return { char: "Megumi Fushiguro", title: "WITH THIS TREASURE I SUMMON...", bg: "#d1d5db", text: "#000000" };
+      }
+      return null;
+    }
+
+    function getBlowPower(){
       if(!analyser)return 0;
       analyser.getByteFrequencyData(micData);
       let s=0;for(let i=0;i<14;i++)s+=micData[i];
@@ -489,8 +618,7 @@
       }
       return null;
     }
-
-      function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
+    function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
       const r = Math.max(6, radius + Math.sin(performance.now() * 0.015) * pulse);
       const grad = ctx.createRadialGradient(x, y, r * 0.06, x, y, r);
       grad.addColorStop(0, "#ffffff");
@@ -619,7 +747,6 @@
         ctx.restore();
       }
     }
-
     function drawZaWarudo(now) {
       const elapsed = 4200 - (zaWarudoUntil - now);
       ctx.save();
@@ -676,118 +803,43 @@
       ctx.restore();
     }
 
-      function drawPersonaCutIn(eyeNormX, eyeNormY, now) {
-      const elapsed = 2600 - (personaUntil - now);
-      const slide = Math.min(1, elapsed / 150);
-      const ease = 1 - Math.pow(1 - slide, 3);
-      const sliceH = 215 * ease;
-      const midY = canvas.height * 0.5;
-
-      ctx.save();
-      ctx.translate(canvas.width, 0);
-      ctx.scale(-1, 1);
-
-      ctx.fillStyle = "rgba(8, 8, 10, 0.84)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
+    function drawPersonaCutIn(eyeNormX, eyeNormY, now) {
+      const elapsed = 2600 - (personaUntil - now), slide = Math.min(1, elapsed / 150), ease = 1 - Math.pow(1 - slide, 3), sliceH = 215 * ease, midY = canvas.height * 0.5;
+      ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
+      ctx.fillStyle = "rgba(8, 8, 10, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#dc2626";
-      ctx.beginPath();
-      ctx.moveTo(0, midY - sliceH * 0.85);
-      ctx.lineTo(canvas.width, midY - sliceH * 1.35);
-      ctx.lineTo(canvas.width, midY + sliceH * 0.85);
-      ctx.lineTo(0, midY + sliceH * 1.35);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.moveTo(0, midY - sliceH * 0.65);
-      ctx.lineTo(canvas.width, midY - sliceH * 1.15);
-      ctx.lineTo(canvas.width, midY + sliceH * 0.65);
-      ctx.lineTo(0, midY + sliceH * 1.15);
-      ctx.closePath();
-      ctx.save();
-      ctx.clip();
-
-      const zoom = 3.1 + Math.sin(elapsed * 0.004) * 0.25;
-      const srcW = video.videoWidth / zoom;
-      const srcH = (video.videoHeight / zoom) * 0.65;
-      const mirroredX = 1 - eyeNormX;
-      const sx = Math.max(0, Math.min(video.videoWidth - srcW, mirroredX * video.videoWidth - srcW / 2));
-      const sy = Math.max(0, Math.min(video.videoHeight - srcH, eyeNormY * video.videoHeight - srcH / 2));
-
+      ctx.beginPath(); ctx.moveTo(0, midY - sliceH * 0.85); ctx.lineTo(canvas.width, midY - sliceH * 1.35); ctx.lineTo(canvas.width, midY + sliceH * 0.85); ctx.lineTo(0, midY + sliceH * 1.35); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(0, midY - sliceH * 0.65); ctx.lineTo(canvas.width, midY - sliceH * 1.15); ctx.lineTo(canvas.width, midY + sliceH * 0.65); ctx.lineTo(0, midY + sliceH * 1.15); ctx.closePath();
+      ctx.save(); ctx.clip();
+      const zoom = 3.1 + Math.sin(elapsed * 0.004) * 0.25, srcW = video.videoWidth / zoom, srcH = (video.videoHeight / zoom) * 0.65;
+      const sx = Math.max(0, Math.min(video.videoWidth - srcW, (1 - eyeNormX) * video.videoWidth - srcW / 2)), sy = Math.max(0, Math.min(video.videoHeight - srcH, eyeNormY * video.videoHeight - srcH / 2));
       ctx.drawImage(video, sx, sy, srcW, srcH, 0, midY - sliceH * 1.2, canvas.width, sliceH * 2.4);
-
-      ctx.fillStyle = "rgba(220, 38, 38, 0.34)";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
-      ctx.lineWidth = 2.5;
-      for (let i = 0; i < 18; i++) {
-        const ly = midY - sliceH + ((i * 31 + now * 1.1) % (sliceH * 2));
-        ctx.beginPath();
-        ctx.moveTo(0, ly);
-        ctx.lineTo(canvas.width, ly - 65);
-        ctx.stroke();
-      }
+      ctx.fillStyle = "rgba(220, 38, 38, 0.34)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)"; ctx.lineWidth = 2.5;
+      for (let i = 0; i < 18; i++) { const ly = midY - sliceH + ((i * 31 + now * 1.1) % (sliceH * 2)); ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(canvas.width, ly - 65); ctx.stroke(); }
       ctx.restore();
-
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(0, midY - sliceH * 0.65);
-      ctx.lineTo(canvas.width, midY - sliceH * 1.15);
-      ctx.moveTo(0, midY + sliceH * 1.15);
-      ctx.lineTo(canvas.width, midY + sliceH * 0.65);
-      ctx.stroke();
-
-      ctx.save();
-      ctx.translate(canvas.width * 0.72, midY + sliceH * 0.36);
-      ctx.rotate(-0.08);
-      ctx.fillStyle = "#dc2626";
-      ctx.fillRect(-24, -60, 340, 74);
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 4;
-      ctx.strokeRect(-24, -60, 340, 74);
-
-      ctx.font = "italic 900 54px system-ui, sans-serif";
-      ctx.fillStyle = "#000000";
-      ctx.fillText("PERSONA!", -4, -3);
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText("PERSONA!", -9, -8);
-      ctx.restore();
-      ctx.restore();
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(0, midY - sliceH * 0.65); ctx.lineTo(canvas.width, midY - sliceH * 1.15); ctx.moveTo(0, midY + sliceH * 1.15); ctx.lineTo(canvas.width, midY + sliceH * 0.65); ctx.stroke();
+      ctx.save(); ctx.translate(canvas.width * 0.72, midY + sliceH * 0.36); ctx.rotate(-0.08);
+      ctx.fillStyle = "#dc2626"; ctx.fillRect(-24, -60, 340, 74); ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4; ctx.strokeRect(-24, -60, 340, 74);
+      ctx.font = "italic 900 54px system-ui, sans-serif"; ctx.fillStyle = "#000000"; ctx.fillText("PERSONA!", -4, -3); ctx.fillStyle = "#ffffff"; ctx.fillText("PERSONA!", -9, -8);
+      ctx.restore(); ctx.restore();
     }
 
     function takeSnapScreenshot() {
       if (!video.videoWidth) return;
-      const snap = document.createElement("canvas");
-      snap.width = canvas.width;
-      snap.height = canvas.height;
+      const snap = document.createElement("canvas"); snap.width = canvas.width; snap.height = canvas.height;
       const sctx = snap.getContext("2d");
-
-      sctx.save();
-      sctx.translate(snap.width, 0);
-      sctx.scale(-1, 1);
-      sctx.drawImage(video, 0, 0, snap.width, snap.height);
-      sctx.drawImage(canvas, 0, 0);
-      sctx.restore();
-
+      sctx.save(); sctx.translate(snap.width, 0); sctx.scale(-1, 1);
+      sctx.drawImage(video, 0, 0, snap.width, snap.height); sctx.drawImage(canvas, 0, 0); sctx.restore();
       if (banner.textContent) {
-        sctx.font = "900 34px system-ui, sans-serif";
-        sctx.textAlign = "center";
-        sctx.fillStyle = "#000000";
-        sctx.fillText(banner.textContent, snap.width * 0.5 + 3, snap.height - 27);
-        sctx.fillStyle = banner.style.color || "#ffffff";
-        sctx.fillText(banner.textContent, snap.width * 0.5, snap.height - 30);
+        sctx.font = "900 34px system-ui, sans-serif"; sctx.textAlign = "center";
+        sctx.fillStyle = "#000000"; sctx.fillText(banner.textContent, snap.width * 0.5 + 3, snap.height - 27);
+        sctx.fillStyle = banner.style.color || "#ffffff"; sctx.fillText(banner.textContent, snap.width * 0.5, snap.height - 30);
       }
-
-      const link = document.createElement("a");
-      link.download = `jjk-snap-${Date.now()}.png`;
-      link.href = snap.toDataURL("image/png");
-      link.click();
+      const link = document.createElement("a"); link.download = `jjk-snap-${Date.now()}.png`; link.href = snap.toDataURL("image/png"); link.click();
     }
-
-        async function predict(){
+    async function predict(){
       ctx.clearRect(0,0,canvas.width,canvas.height);
       if(video.currentTime!==lastT){
         lastT=video.currentTime;
@@ -811,30 +863,18 @@
         const displayHands=(twoHandLock&&lms.length===1&&lastHands.length>=2&&!specialActive)?lastHands:lms;
         const bfBadge = yujiDomainUnlocked ? " | ⚡ 50% Black Flash" : " | 20% Black Flash";
         statusText.textContent=`Status: Ready! Hands: ${lms.length} / 20${bfBadge}`;
-        updateCombo(lms);
-        updateFnafCombo(lms,face);
-        updateJackpotPump(lms);
+        updateCombo(lms); updateFnafCombo(lms,face); updateJackpotPump(lms);
 
         const raw=detect(lms,face),rn=raw?raw.title:"";
         const instantSpecial = raw && (raw.char === "Satoru Gojo" || rn.includes("FUGA") || rn.includes("OPEN") || rn.includes("CLEAVE") || rn.includes("BLACK FLASH") || rn.includes("DIVERGENT") || rn.includes("BOOGIE") || rn.includes("WARUDO") || raw.clash);
         if(rn){
           miss=0;
-          if(rn===cand){
-            hold++;
-            if(hold>=2||raw.fire||instantSpecial||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!") act=raw;
-          }else{
-            cand=rn;
-            hold=1;
-            if(instantSpecial) act=raw;
-          }
-        }else{
-          miss++;
-          if(miss>=10){act=null;cand="";hold=0;}
-        }
+          if(rn===cand){ hold++; if(hold>=2||raw.fire||instantSpecial||rn==="JOIN US FOR A BITE!"||rn==="I JUST HIT THE JACKPOT!") act=raw; }
+          else{ cand=rn; hold=1; if(instantSpecial) act=raw; }
+        }else{ miss++; if(miss>=10){act=null;cand="";hold=0;} }
 
-        if(act&&act.cry){
-          if(!cryPlaying){cryPlaying=true;cryAudio.currentTime=0;cryAudio.volume=0.8;cryAudio.play().catch(()=>{});}
-        }else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
+        if(act&&act.cry){ if(!cryPlaying){cryPlaying=true;cryAudio.currentTime=0;cryAudio.volume=0.8;cryAudio.play().catch(()=>{});} }
+        else if(cryPlaying){cryPlaying=false;cryAudio.pause();}
 
         video.style.filter = (now < zaWarudoUntil) ? "invert(100%) contrast(150%) grayscale(40%)" : "none";
 
@@ -857,25 +897,18 @@
           banner.textContent=act.title;banner.style.color=act.text;
 
           if (act.clash && act.clash.length >= 2) {
-            const domains = act.clash;
-            const totalScore = domains.reduce((s, d) => s + (d.score || 1), 0) || 1;
+            const domains = act.clash, totalScore = domains.reduce((s, d) => s + (d.score || 1), 0) || 1;
             hue = (hue + 20) % 360;
             const gradStops = [];
-            let accPct = 0;
-            let accCanvasX = canvas.width;
+            let accPct = 0, accCanvasX = canvas.width;
 
             domains.forEach((d, idx) => {
-              const share = (d.score || 1) / totalScore;
-              const pct = share * 100;
-              const sliceW = canvas.width * share;
+              const share = (d.score || 1) / totalScore, pct = share * 100, sliceW = canvas.width * share;
               const solidCol = d.rainbow ? `hsl(${(hue + idx * 120) % 360}, 95%, 50%)` : (d.bg || "#2563eb");
               const tintCol = d.rainbow ? `hsla(${(hue + idx * 120) % 360}, 95%, 50%, 0.55)` : (d.bg || "#2563eb") + "88";
               accCanvasX -= sliceW;
-              ctx.fillStyle = tintCol;
-              ctx.fillRect(accCanvasX, 0, sliceW, canvas.height);
-              gradStops.push(`${solidCol} ${accPct.toFixed(1)}%`);
-              accPct += pct;
-              gradStops.push(`${solidCol} ${accPct.toFixed(1)}%`);
+              ctx.fillStyle = tintCol; ctx.fillRect(accCanvasX, 0, sliceW, canvas.height);
+              gradStops.push(`${solidCol} ${accPct.toFixed(1)}%`); accPct += pct; gradStops.push(`${solidCol} ${accPct.toFixed(1)}%`);
               if (idx < domains.length - 1) {
                 drawLightningArc(accCanvasX, 0, accCanvasX, canvas.height, "#ffffff", 4);
                 drawLightningArc(accCanvasX, 0, accCanvasX, canvas.height, "#facc15", 2);
@@ -884,20 +917,12 @@
             document.body.style.background = `linear-gradient(90deg, ${gradStops.join(", ")})`;
             document.body.style.color = "#ffffff";
           } else {
-            document.body.style.background = "";
-            document.body.style.backgroundColor = bg;
-            document.body.style.color = act.text;
-            if (cleaveSlashes.length === 0 || now >= cleaveUntil) {
-              ctx.fillStyle = t;
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
+            document.body.style.background = ""; document.body.style.backgroundColor = bg; document.body.style.color = act.text;
+            if (cleaveSlashes.length === 0 || now >= cleaveUntil) { ctx.fillStyle = t; ctx.fillRect(0, 0, canvas.width, canvas.height); }
           }
         }else{
-          document.body.style.background = "";
-          document.body.style.backgroundColor = "#0a0a0c";
-          document.body.style.color = "#ffffff";
-          charTag.style.display = "none";
-          banner.textContent = "";
+          document.body.style.background = ""; document.body.style.backgroundColor = "#0a0a0c"; document.body.style.color = "#ffffff";
+          charTag.style.display = "none"; banner.textContent = "";
         }
 
         if(face){
@@ -911,92 +936,54 @@
           ctx.fillStyle=col;
           for(const pt of lm){ctx.beginPath();ctx.arc(pt.x*canvas.width,pt.y*canvas.height,4,0,Math.PI*2);ctx.fill();}
         }
-
         if (now < infinityUntil) drawInfinityAura(faces, displayHands, now);
         if (now < zaWarudoUntil) drawZaWarudo(now);
         if (punchEffect && now - punchEffect.start < punchEffect.dur) drawPunchVisual(punchEffect, now);
 
         if (now < fugaBlastUntil) {
           const pillarGrad = ctx.createRadialGradient(fugaBlastCenter.x, fugaBlastCenter.y, 20, fugaBlastCenter.x, fugaBlastCenter.y, 380);
-          pillarGrad.addColorStop(0, "#ffffff");
-          pillarGrad.addColorStop(0.25, "#fef08a");
-          pillarGrad.addColorStop(0.6, "#f97316cc");
-          pillarGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
-          ctx.fillStyle = pillarGrad;
-          ctx.beginPath();
-          ctx.arc(fugaBlastCenter.x, fugaBlastCenter.y, 380 + Math.sin(now * 0.04) * 24, 0, Math.PI * 2);
-          ctx.fill();
+          pillarGrad.addColorStop(0, "#ffffff"); pillarGrad.addColorStop(0.25, "#fef08a"); pillarGrad.addColorStop(0.6, "#f97316cc"); pillarGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
+          ctx.fillStyle = pillarGrad; ctx.beginPath(); ctx.arc(fugaBlastCenter.x, fugaBlastCenter.y, 380 + Math.sin(now * 0.04) * 24, 0, Math.PI * 2); ctx.fill();
         } else if (fugaArrow) {
           const ft = Math.min(1, (now - fugaArrow.start) / fugaArrow.dur);
-          const curX = fugaArrow.x + (fugaArrow.endX - fugaArrow.x) * ft;
-          const curY = fugaArrow.y + (fugaArrow.endY - fugaArrow.y) * ft;
+          const curX = fugaArrow.x + (fugaArrow.endX - fugaArrow.x) * ft, curY = fugaArrow.y + (fugaArrow.endY - fugaArrow.y) * ft;
           drawFlameArrow(curX - Math.cos(fugaArrow.angle) * 140, curY - Math.sin(fugaArrow.angle) * 140, curX, curY, 1.55);
         } else if (fugaBow) {
-          drawOrb(fugaBow.fx, fugaBow.fy, 42, "#fef08a", "#ea580c", 5);
-          drawOrb(fugaBow.bx, fugaBow.by, 28, "#fb923c", "#dc2626", 3);
-          drawFlameArrow(fugaBow.bx, fugaBow.by, fugaBow.fx, fugaBow.fy, 1.2);
+          drawOrb(fugaBow.fx, fugaBow.fy, 42, "#fef08a", "#ea580c", 5); drawOrb(fugaBow.bx, fugaBow.by, 28, "#fb923c", "#dc2626", 3); drawFlameArrow(fugaBow.bx, fugaBow.by, fugaBow.fx, fugaBow.fy, 1.2);
         }
 
         if (now < nukeUntil) {
-          const totalDur = 5000;
-          const elapsed = now - nukeStart;
-          const growT = Math.min(1, elapsed / 600);
-          const smoothGrow = 1 - Math.pow(1 - growT, 3);
+          const totalDur = 5000, elapsed = now - nukeStart, growT = Math.min(1, elapsed / 600), smoothGrow = 1 - Math.pow(1 - growT, 3);
           const fadeOut = elapsed > totalDur - 550 ? Math.max(0, (totalDur - elapsed) / 550) : 1;
           const nukeRadius = (130 + smoothGrow * 300 + Math.sin(now * 0.015) * 6) * (0.4 + 0.6 * fadeOut);
-          ctx.save();
-          ctx.globalAlpha = fadeOut;
+          ctx.save(); ctx.globalAlpha = fadeOut;
           drawPurpleAura(nukeCenter.x, nukeCenter.y, nukeRadius, now, 0);
           for (let rIdx = 1; rIdx <= 3; rIdx++) {
             const ringR = ((now * 0.28 + rIdx * 170) % 520);
-            ctx.strokeStyle = `rgba(243, 232, 255, ${(1 - ringR / 520) * 0.7})`;
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.arc(nukeCenter.x, nukeCenter.y, ringR, 0, Math.PI * 2);
-            ctx.stroke();
+            ctx.strokeStyle = `rgba(243, 232, 255, ${(1 - ringR / 520) * 0.7})`; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.arc(nukeCenter.x, nukeCenter.y, ringR, 0, Math.PI * 2); ctx.stroke();
           }
           ctx.restore();
         } else if (launchedPurple) {
-          const lt = Math.min(1, (now - launchedPurple.start) / launchedPurple.dur);
-          const ease = lt * lt;
-          const lx = launchedPurple.x + launchedPurple.vx * ease;
-          const ly = launchedPurple.y + launchedPurple.vy * ease;
-          const lRadius = 78 + ease * 360;
-          ctx.save();
-          ctx.strokeStyle = `rgba(243, 232, 255, ${0.85 * (1 - lt * 0.5)})`;
-          ctx.lineWidth = 4;
+          const lt = Math.min(1, (now - launchedPurple.start) / launchedPurple.dur), ease = lt * lt;
+          const lx = launchedPurple.x + launchedPurple.vx * ease, ly = launchedPurple.y + launchedPurple.vy * ease, lRadius = 78 + ease * 360;
+          ctx.save(); ctx.strokeStyle = `rgba(243, 232, 255, ${0.85 * (1 - lt * 0.5)})`; ctx.lineWidth = 4;
           for (let i = 0; i < 14; i++) {
             const ang = (i * Math.PI * 2) / 14 + lt * 2;
-            ctx.beginPath();
-            ctx.moveTo(lx + Math.cos(ang) * (lRadius * 0.85), ly + Math.sin(ang) * (lRadius * 0.85));
-            ctx.lineTo(lx + Math.cos(ang) * (lRadius * 1.45), ly + Math.sin(ang) * (lRadius * 1.45));
-            ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(lx + Math.cos(ang) * (lRadius * 0.85), ly + Math.sin(ang) * (lRadius * 0.85)); ctx.lineTo(lx + Math.cos(ang) * (lRadius * 1.45), ly + Math.sin(ang) * (lRadius * 1.45)); ctx.stroke();
           }
           ctx.restore();
           drawPurpleAura(lx, ly, lRadius, now, 0);
-          if (lt >= 1) {
-            shockwave = { x: lx, y: ly, start: now, dur: 550 };
-            launchedPurple = null;
-          }
+          if (lt >= 1) { shockwave = { x: lx, y: ly, start: now, dur: 550 }; launchedPurple = null; }
         } else if (fusion) {
-          const t = Math.min(1, (now - fusion.start) / fusion.dur);
-          const ease = t * t * (3 - 2 * t);
-          const swirlAngle = t * Math.PI * 2.2;
-          const swirlRadius = (1 - ease) * 42;
+          const t = Math.min(1, (now - fusion.start) / fusion.dur), ease = t * t * (3 - 2 * t), swirlAngle = t * Math.PI * 2.2, swirlRadius = (1 - ease) * 42;
           const curBx = fusion.bx + (fusion.mx - fusion.bx) * ease + Math.cos(swirlAngle) * swirlRadius;
           const curBy = fusion.by + (fusion.my - fusion.by) * ease + Math.sin(swirlAngle) * swirlRadius;
           const curRx = fusion.rx + (fusion.mx - fusion.rx) * ease - Math.cos(swirlAngle) * swirlRadius;
           const curRy = fusion.ry + (fusion.my - fusion.ry) * ease - Math.sin(swirlAngle) * swirlRadius;
-          drawLightningArc(curBx, curBy, curRx, curRy, "#e879f9");
-          drawLightningArc(curBx, curBy, curRx, curRy, "#ffffff");
-          drawOrb(curBx, curBy, 46 + t * 10, "#38bdf8", "#1d4ed8", 3);
-          drawOrb(curRx, curRy, 32 + t * 10, "#f87171", "#b91c1c", 3);
-          if (t >= 1) {
-            shockwave = { x: fusion.mx, y: fusion.my, start: now, dur: 550 };
-            purplePos = { x: fusion.mx, y: fusion.my };
-            fusion = null;
-            purpleUntil = now + 5500;
-          }
+          drawLightningArc(curBx, curBy, curRx, curRy, "#e879f9"); drawLightningArc(curBx, curBy, curRx, curRy, "#ffffff");
+          drawOrb(curBx, curBy, 46 + t * 10, "#38bdf8", "#1d4ed8", 3); drawOrb(curRx, curRy, 32 + t * 10, "#f87171", "#b91c1c", 3);
+          if (t >= 1) { shockwave = { x: fusion.mx, y: fusion.my, start: now, dur: 550 }; purplePos = { x: fusion.mx, y: fusion.my }; fusion = null; purpleUntil = now + 5500; }
         } else if (now < purpleUntil) {
           const spinRatio = Math.min(1, purpleSpinAccum / 10.0);
           drawPurpleAura(purplePos.x, purplePos.y, 72 + spinRatio * 68, now, spinRatio);
@@ -1010,18 +997,10 @@
           if (st >= 1) shockwave = null;
           else {
             ctx.save();
-            const easeOut = 1 - Math.pow(1 - st, 3);
-            const flashCol = shockwave.fire ? "254, 240, 138" : "243, 232, 255";
-            const ringCol = shockwave.fire ? "251, 146, 60" : "216, 180, 254";
-            if (st < 0.22) {
-              ctx.fillStyle = `rgba(${flashCol}, ${(0.22 - st) * (shockwave.mega ? 2.8 : 2.0)})`;
-              ctx.fillRect(0, 0, canvas.width, canvas.height);
-            }
-            ctx.strokeStyle = `rgba(${ringCol}, ${1 - st})`;
-            ctx.lineWidth = (1 - st) * (shockwave.mega ? 22 : 14);
-            ctx.beginPath();
-            ctx.arc(shockwave.x, shockwave.y, 30 + easeOut * (shockwave.mega ? 620 : 280), 0, Math.PI * 2);
-            ctx.stroke();
+            const easeOut = 1 - Math.pow(1 - st, 3), flashCol = shockwave.fire ? "254, 240, 138" : "243, 232, 255", ringCol = shockwave.fire ? "251, 146, 60" : "216, 180, 254";
+            if (st < 0.22) { ctx.fillStyle = `rgba(${flashCol}, ${(0.22 - st) * (shockwave.mega ? 2.8 : 2.0)})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+            ctx.strokeStyle = `rgba(${ringCol}, ${1 - st})`; ctx.lineWidth = (1 - st) * (shockwave.mega ? 22 : 14);
+            ctx.beginPath(); ctx.arc(shockwave.x, shockwave.y, 30 + easeOut * (shockwave.mega ? 620 : 280), 0, Math.PI * 2); ctx.stroke();
             ctx.restore();
           }
         }
@@ -1031,48 +1010,23 @@
         if (isEnrolling && liveSnap) enrollSamples.push(liveSnap);
 
         if (now < kfcUntil) {
-          ctx.save();
-          ctx.strokeStyle = "#facc15";
-          ctx.lineWidth = 5;
-          for (let i = 1; i <= 4; i++) {
-            const lx = (canvas.width / 5) * i;
-            ctx.beginPath();
-            ctx.moveTo(lx, canvas.height);
-            ctx.lineTo(lx + (lx - canvas.width / 2) * 0.25, canvas.height - 130);
-            ctx.stroke();
-          }
-          for (let i = 0; i < 16; i++) {
-            ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#fb923c";
-            ctx.beginPath();
-            ctx.arc(((i * 97 + now * 0.08) % canvas.width), ((i * 53 + now * 0.22) % canvas.height), 4 + (i % 3) * 2, 0, Math.PI * 2);
-            ctx.fill();
-          }
+          ctx.save(); ctx.strokeStyle = "#facc15"; ctx.lineWidth = 5;
+          for (let i = 1; i <= 4; i++) { const lx = (canvas.width / 5) * i; ctx.beginPath(); ctx.moveTo(lx, canvas.height); ctx.lineTo(lx + (lx - canvas.width / 2) * 0.25, canvas.height - 130); ctx.stroke(); }
+          for (let i = 0; i < 16; i++) { ctx.fillStyle = i % 2 === 0 ? "#facc15" : "#fb923c"; ctx.beginPath(); ctx.arc(((i * 97 + now * 0.08) % canvas.width), ((i * 53 + now * 0.22) % canvas.height), 4 + (i % 3) * 2, 0, Math.PI * 2); ctx.fill(); }
           ctx.restore();
         }
 
         if (faces.length) {
-          let speaker = faces[0];
-          let maxMouth = -1;
+          let speaker = faces[0], maxMouth = -1;
           for (const f of faces) {
             const mouthOpen = Math.hypot(f[13].x - f[14].x, f[13].y - f[14].y);
-            if (mouthOpen > maxMouth) {
-              maxMouth = mouthOpen;
-              speaker = f;
-            }
+            if (mouthOpen > maxMouth) { maxMouth = mouthOpen; speaker = f; }
           }
-          personaEye = {
-            x: (speaker[33].x + speaker[133].x) / 2,
-            y: (speaker[33].y + speaker[133].y) / 2
-          };
+          personaEye = { x: (speaker[33].x + speaker[133].x) / 2, y: (speaker[33].y + speaker[133].y) / 2 };
         }
 
         if (now < personaUntil) drawPersonaCutIn(personaEye.x, personaEye.y, now);
-        if (pendingSnap) {
-          pendingSnap = false;
-          takeSnapScreenshot();
-          ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-        }
+        if (pendingSnap) { pendingSnap = false; takeSnapScreenshot(); ctx.fillStyle = "rgba(255, 255, 255, 0.85)"; ctx.fillRect(0, 0, canvas.width, canvas.height); }
 
         ctx.restore();
       }
