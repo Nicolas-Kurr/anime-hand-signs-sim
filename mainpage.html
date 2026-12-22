@@ -124,13 +124,53 @@
     if (stopAllBtn) stopAllBtn.addEventListener("click", stopAllEffects);
 
 
-    const groxImg = new Image();
+    const grox = new Image();
     groxImg.src = "grox.png";
     
+        let seg = null;
+    const personCanvas = document.createElement("canvas");
+    personCanvas.width = 1120;
+    personCanvas.height = 720;
+    const pctx = personCanvas.getContext("2d");
+
     const unlimitedVoidImg = new Image();
-    unlimitedVoidImg.src = "unlimitedvoid.png";
+    unlimitedVoidImg.src = "unlimitedvoid.png?v=3";
     let ivBreakShards = Array.of();
     let ivWasActive = false;
+    let ivStartTime = 0;
+
+    function playInfiniteVoidSFX() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const t = ac.currentTime;
+        // High crystalline shatter chime
+        const chime = ac.createOscillator();
+        const chimeGain = ac.createGain();
+        chime.type = "sine";
+        chime.frequency.setValueAtTime(1480, t);
+        chime.frequency.exponentialRampToValueAtTime(420, t + 0.55);
+        chimeGain.gain.setValueAtTime(0.18, t);
+        chimeGain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+        chime.connect(chimeGain);
+        chimeGain.connect(ac.destination);
+        chime.start(t);
+        chime.stop(t + 0.65);
+
+        // Deep Infinite Void sub-bass void hum
+        const sub = ac.createOscillator();
+        const subGain = ac.createGain();
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(75, t);
+        sub.frequency.exponentialRampToValueAtTime(34, t + 1.8);
+        subGain.gain.setValueAtTime(0.01, t);
+        subGain.gain.linearRampToValueAtTime(0.45, t + 0.25);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
+        sub.connect(subGain);
+        subGain.connect(ac.destination);
+        sub.start(t);
+        sub.stop(t + 2.15);
+      } catch (_) {}
+    }
 
     const bigRagaAudio = new Audio("bigraga.mp3");
           const personaAudio = new Audio("disturbingthepeace.mp3");
@@ -348,21 +388,24 @@
         analyser=audioCtx.createAnalyser();analyser.fftSize=256;analyser.smoothingTimeConstant=.3;
         audioCtx.createMediaStreamSource(s).connect(analyser);micData=new Uint8Array(analyser.frequencyBinCount);
         statusText.textContent="Status: 2/4 Downloading vision script...";
-        const{HandLandmarker,FaceLandmarker,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
+               const{HandLandmarker,FaceLandmarker,ImageSegmenter,FilesetResolver}=await import(`${CDN}/vision_bundle.mjs`);
         statusText.textContent="Status: 3/4 Loading WASM engine...";
         const v=await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
-        statusText.textContent="Status: 4/4 Loading 20-Hand & Face models...";
+        statusText.textContent="Status: 4/4 Loading 20-Hand, Face & Domain Segmentation models...";
+        const SEG_MOD=["https:/",HOST,"mediapipe-models","image_segmenter","selfie_segmenter","float16","latest","selfie_segmenter.tflite"].join("/");
         const createModels = async (delegate) => Promise.all(Array.of(
           HandLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:HAND_MOD,delegate},runningMode:"VIDEO",numHands:20,minHandDetectionConfidence:.30,minHandPresenceConfidence:.30,minTrackingConfidence:.22}),
-          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate},runningMode:"VIDEO",numFaces:4,minFaceDetectionConfidence:.30,minFacePresenceConfidence:.30,minTrackingConfidence:.30})
+          FaceLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:FACE_MOD,delegate},runningMode:"VIDEO",numFaces:4,minFaceDetectionConfidence:.30,minFacePresenceConfidence:.30,minTrackingConfidence:.30}),
+          ImageSegmenter.createFromOptions(v,{baseOptions:{modelAssetPath:SEG_MOD,delegate},runningMode:"VIDEO",outputCategoryMask:true,outputConfidenceMasks:false})
         ));
         try {
           const models = await createModels("GPU");
-          hl = models.at(0); fl = models.at(1);
+          hl = models.at(0); fl = models.at(1); seg = models.at(2);
         } catch (_) {
           const models = await createModels("CPU");
-          hl = models.at(0); fl = models.at(1);
+          hl = models.at(0); fl = models.at(1); seg = models.at(2);
         }
+
         startBtn.style.display="none";statusText.textContent="Status: Ready! Make a hand sign.";predict();
       }catch(e){startBtn.disabled=false;statusText.style.color="#ff4444";statusText.textContent="Failed: "+e.message;}
     });
@@ -1785,8 +1828,8 @@
           triggerUnlimitedVoidBreak();
         }
         ivWasActive = Boolean(ivActive);
-        if (ivActive || ivBreakShards.length > 0) {
-          drawUnlimitedVoidBg(now);
+ if (ivActive || ivBreakShards.length > 0) {
+          drawUnlimitedVoidBg(faces, now);
         }
 
         if(act){
