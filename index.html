@@ -705,7 +705,56 @@
       }
       return null;
     }
-   
+       function detect(hs,face){
+      const now = performance.now();
+      const gojoRes = processGojoTechniques(hs, now);
+      if (gojoRes) return gojoRes;
+      const fugaRes = processFuga(hs, now);
+      if (fugaRes) return fugaRes;
+      const cleavePunchRes = processCleaveAndPunch(hs, now);
+      if (cleavePunchRes) return cleavePunchRes;
+
+      if (hs.length >= 2) {
+        const a = hs.at(0), b = hs.at(1), avgPalm = (palmSize(a) + palmSize(b)) / 2;
+        if (isOpen(a) && isOpen(b) && dist(a.at(9), b.at(9)) < avgPalm * 0.9 && now > boogieCooldown) {
+          boogieUntil = now + 1400; boogieCooldown = now + 1800;
+        }
+      }
+
+      if (now < ragaUntil) return { char: "Eight-Handled Sword Divergent Sila Divine General", title: "☸️ MAHORAGA: BIG RAGA THE OPP STOPPA! ☸️", bg: "#78350f", text: "#fef08a" };
+      if (now < rikaUntil) return { char: "Yuta Okkotsu", title: "💍 COME, RIKA! (QUEEN OF CURSES)", bg: "#581c87", text: "#f5d0fe" };
+      if (now < boogieUntil) return { char: "Aoi Todo", title: "👏 BOOGIE WOOGIE!", bg: "#0284c7", text: "#ffffff" };
+      if (now < zaWarudoUntil) return { char: "DIO", title: "⏱️ ZA WARUDO! (TIME STOP)", bg: "#eab308", text: "#000000" };
+      if (now < nueUntil) return { char: "Megumi Fushiguro", title: "🦅⚡ NUE! (TEN SHADOWS)", bg: "#312e81", text: "#facc15" };
+      if (shadowSummon && now < shadowSummon.until) return { char: "Megumi Fushiguro", title: `${shadowSummon.name}!`, bg: shadowSummon.color, text: "#ffffff" };
+      if (now < gear5Until) return { char: "Monkey D. Luffy", title: "🥁 GEAR 5: SUN GOD NIKA! 🥁", bg: "#f8fafc", text: "#7e22ce" };
+      if (now < groxUntil) return { char: "Grox", title: "🟩 AYO CHILL / AIGHT BET (GROX MODE) 🟩", bg: "#15803d", text: "#fef08a" };
+      if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
+      if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
+      if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
+
+      const clashRes = findDomainClash(hs, face);
+      if (clashRes) return clashRes;
+      if (now < kfcUntil) return { char: "Noah", title: "DOMAIN EXPANSION: KFC PARKING LOT", bg: "#dc2626", text: "#facc15", isDomain: true };
+      if(!hs.length){ ivHoldFrames = 0; return null; }
+
+      if(hs.length===1){
+        if(twoHandLock)return act;
+        return detectOneHand(hs.at(0), true);
+      }
+      for (let i = 0; i < hs.length; i++) {
+        for (let j = i + 1; j < hs.length; j++) {
+          const pairRes = detectPair(hs.at(i), hs.at(j), face, true);
+          if (pairRes) return pairRes;
+        }
+      }
+      for (const h of hs) {
+        const oneRes = detectOneHand(h, true);
+        if (oneRes) return oneRes;
+      }
+      return null;
+    }
+
     function drawOrb(x, y, radius, innerColor, outerColor, pulse = 0) {
       const r = Math.max(6, radius + Math.sin(performance.now() * 0.015) * pulse);
       const grad = ctx.createRadialGradient(x, y, r * 0.06, x, y, r);
