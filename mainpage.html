@@ -1088,63 +1088,97 @@
       ctx.restore();
     }
 
+       function drawAnimeLock(bx, by, tx, ty, width, cDark, cMid, cLight) {
+      const dx = tx - bx, dy = ty - by;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len, ny = dx / len;
+      const mx = bx + dx * 0.52 + nx * (width * 0.22);
+      const my = by + dy * 0.52 + ny * (width * 0.22);
+
+      const grad = ctx.createLinearGradient(bx, by, tx, ty);
+      grad.addColorStop(0, cDark);
+      grad.addColorStop(0.55, cMid);
+      grad.addColorStop(1, cLight);
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(bx - nx * width * 0.5, by - ny * width * 0.5);
+      ctx.quadraticCurveTo(mx - nx * width * 0.35, my - ny * width * 0.35, tx, ty);
+      ctx.quadraticCurveTo(mx + nx * width * 0.42, my + ny * width * 0.42, bx + nx * width * 0.5, by + ny * width * 0.5);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = cLight;
+      ctx.lineWidth = Math.max(1.5, width * 0.08);
+      ctx.beginPath();
+      ctx.moveTo(bx + nx * width * 0.1, by + ny * width * 0.1);
+      ctx.quadraticCurveTo(mx + nx * width * 0.12, my + ny * width * 0.12, bx + dx * 0.82, by + dy * 0.82);
+      ctx.stroke();
+    }
+
     function drawGear5Hair(face, now) {
       if (!face) return;
-      const topX = face.at(10).x * canvas.width, topY = face.at(10).y * canvas.height;
-      const headW = Math.max(90, Math.hypot((face.at(234).x - face.at(454).x) * canvas.width, (face.at(234).y - face.at(454).y) * canvas.height));
+      const foreX = face.at(10).x * canvas.width, foreY = face.at(10).y * canvas.height;
+      const leftT = face.at(234), rightT = face.at(454);
+      const headW = Math.max(95, Math.hypot((leftT.x - rightT.x) * canvas.width, (leftT.y - rightT.y) * canvas.height));
+      const tilt = Math.atan2((rightT.y - leftT.y) * canvas.height, (rightT.x - leftT.x) * canvas.width);
 
       ctx.save();
-      const puffs = Array.of(
-        { dx: -0.62, dy: -0.05, r: 0.34 },
-        { dx: -0.45, dy: -0.34, r: 0.38 },
-        { dx: -0.16, dy: -0.48, r: 0.42 },
-        { dx: 0.18, dy: -0.48, r: 0.42 },
-        { dx: 0.46, dy: -0.34, r: 0.38 },
-        { dx: 0.62, dy: -0.05, r: 0.34 },
-        { dx: -0.55, dy: 0.25, r: 0.28 },
-        { dx: 0.55, dy: 0.25, r: 0.28 }
+      ctx.translate(foreX, foreY + headW * 0.05);
+      ctx.rotate(tilt);
+
+      const cloudG = ctx.createRadialGradient(0, -headW * 0.25, headW * 0.15, 0, -headW * 0.25, headW * 0.95);
+      cloudG.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+      cloudG.addColorStop(0.65, "rgba(241, 245, 249, 0.55)");
+      cloudG.addColorStop(1, "rgba(255, 255, 255, 0)");
+      ctx.fillStyle = cloudG;
+      ctx.beginPath();
+      ctx.ellipse(0, -headW * 0.22, headW * 0.88, headW * 0.62, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const wave = Math.sin(now * 0.007) * 8;
+      const strands = Array.of(
+        Array.of(-0.46, 0.08, -0.78, -0.32 + wave * 0.01, 0.28),
+        Array.of(-0.36, -0.02, -0.62, -0.68 - wave * 0.01, 0.32),
+        Array.of(-0.18, -0.06, -0.28, -0.86 + wave * 0.01, 0.34),
+        Array.of(0.02, -0.08, 0.06, -0.92 - wave * 0.01, 0.36),
+        Array.of(0.22, -0.06, 0.38, -0.82 + wave * 0.01, 0.33),
+        Array.of(0.40, -0.01, 0.68, -0.62 - wave * 0.01, 0.30),
+        Array.of(0.48, 0.08, 0.78, -0.26 + wave * 0.01, 0.26),
+        Array.of(-0.26, 0.02, -0.34, 0.24, 0.18),
+        Array.of(0.26, 0.02, 0.34, 0.24, 0.18)
       );
 
-      for (let i = 0; i < puffs.length; i++) {
-        const p = puffs.at(i);
-        const wobbleX = Math.sin(now * 0.008 + i) * 6;
-        const wobbleY = Math.cos(now * 0.009 + i) * 6;
-        const px = topX + p.dx * headW + wobbleX;
-        const py = topY + p.dy * headW + wobbleY;
-        const pr = p.r * headW;
-
-        const g = ctx.createRadialGradient(px, py, pr * 0.2, px, py, pr);
-        g.addColorStop(0, "#ffffff");
-        g.addColorStop(0.75, "#f1f5f9");
-        g.addColorStop(1, "rgba(226, 232, 240, 0)");
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(px, py, pr, 0, Math.PI * 2);
-        ctx.fill();
+      for (const s of strands) {
+        drawAnimeLock(
+          s.at(0) * headW, s.at(1) * headW,
+          s.at(2) * headW, s.at(3) * headW,
+          s.at(4) * headW,
+          "#cbd5e1", "#f8fafc", "#ffffff"
+        );
       }
 
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
-      ctx.lineWidth = 14;
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.lineWidth = Math.max(10, headW * 0.11);
+      ctx.lineCap = "round";
       ctx.beginPath();
-      ctx.arc(topX, topY + headW * 0.95, headW * 1.15, Math.PI * 1.05, Math.PI * 1.95);
+      ctx.arc(0, headW * 0.95, headW * 1.12, Math.PI * 1.08, Math.PI * 1.92);
       ctx.stroke();
       ctx.restore();
     }
-        function drawSuperSaiyan(face, hands, now) {
+
+          function drawSuperSaiyan(face, hands, now) {
       if (ssjLevel <= 0 || now >= ssjUntil) return;
       const burstElapsed = now - ssjBurstStart;
 
       ctx.save();
-      // Power-up burst flash & expanding golden shockwave ring
       if (burstElapsed < 850) {
         const bt = burstElapsed / 850;
-        const flashAlpha = (1 - bt) * (ssjLevel === 3 ? 0.55 : 0.32);
-        ctx.fillStyle = `rgba(254, 240, 138, ${flashAlpha})`;
+        ctx.fillStyle = `rgba(254, 240, 138, ${(1 - bt) * (ssjLevel === 3 ? 0.5 : 0.28)})`;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-
         if (face) {
           ctx.strokeStyle = `rgba(250, 204, 21, ${1 - bt})`;
-          ctx.lineWidth = (1 - bt) * (10 + ssjLevel * 6);
+          ctx.lineWidth = (1 - bt) * (10 + ssjLevel * 5);
           ctx.beginPath();
           ctx.arc(face.at(1).x * canvas.width, face.at(1).y * canvas.height, 40 + bt * 520, 0, Math.PI * 2);
           ctx.stroke();
@@ -1152,25 +1186,23 @@
       }
 
       if (face) {
-        const topX = face.at(10).x * canvas.width;
-        const topY = face.at(10).y * canvas.height;
-        const noseX = face.at(1).x * canvas.width;
-        const noseY = face.at(1).y * canvas.height;
-        const headW = Math.max(95, Math.hypot((face.at(234).x - face.at(454).x) * canvas.width, (face.at(234).y - face.at(454).y) * canvas.height));
+        const foreX = face.at(10).x * canvas.width, foreY = face.at(10).y * canvas.height;
+        const noseX = face.at(1).x * canvas.width, noseY = face.at(1).y * canvas.height;
+        const leftT = face.at(234), rightT = face.at(454);
+        const headW = Math.max(95, Math.hypot((leftT.x - rightT.x) * canvas.width, (leftT.y - rightT.y) * canvas.height));
+        const tilt = Math.atan2((rightT.y - leftT.y) * canvas.height, (rightT.x - leftT.x) * canvas.width);
 
-        // 1. Flaring Golden Saiyan Aura around body
-        const auraR = headW * (1.85 + ssjLevel * 0.42) + Math.sin(now * 0.025) * 10;
-        const auraGrad = ctx.createRadialGradient(noseX, noseY + headW * 0.6, headW * 0.3, noseX, noseY + headW * 0.6, auraR);
-        auraGrad.addColorStop(0, "rgba(254, 249, 195, 0.15)");
-        auraGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.22 + ssjLevel * 0.08})`);
-        auraGrad.addColorStop(0.85, `rgba(234, 179, 8, ${0.18 + ssjLevel * 0.06})`);
+        const auraR = headW * (1.85 + ssjLevel * 0.4) + Math.sin(now * 0.025) * 10;
+        const auraGrad = ctx.createRadialGradient(noseX, noseY + headW * 0.55, headW * 0.25, noseX, noseY + headW * 0.55, auraR);
+        auraGrad.addColorStop(0, "rgba(254, 249, 195, 0.12)");
+        auraGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.24 + ssjLevel * 0.07})`);
+        auraGrad.addColorStop(0.85, `rgba(234, 179, 8, ${0.18 + ssjLevel * 0.05})`);
         auraGrad.addColorStop(1, "rgba(234, 179, 8, 0)");
         ctx.fillStyle = auraGrad;
         ctx.beginPath();
-        ctx.ellipse(noseX, noseY + headW * 0.65, auraR * 0.85, auraR * 1.25, 0, 0, Math.PI * 2);
+        ctx.ellipse(noseX, noseY + headW * 0.6, auraR * 0.85, auraR * 1.25, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Rising golden ki sparks
         for (let i = 0; i < 6 + ssjLevel * 4; i++) {
           const sx = noseX + Math.sin(i * 1.9 + now * 0.004) * auraR * 0.72;
           const sy = canvas.height - ((now * (0.28 + ssjLevel * 0.08) + i * 95) % (canvas.height * 0.85));
@@ -1180,81 +1212,67 @@
           ctx.fill();
         }
 
-        // 2. SSJ3 Long Flowing Golden Mane (behind head)
+        ctx.save();
+        ctx.translate(foreX, foreY + headW * 0.04);
+        ctx.rotate(tilt);
+
+        const sway = Math.sin(now * 0.008) * 0.05;
+
         if (ssjLevel === 3) {
-          const sway = Math.sin(now * 0.008) * 12;
-          const maneGrad = ctx.createLinearGradient(topX, topY - headW * 0.4, topX, topY + headW * 2.4);
-          maneGrad.addColorStop(0, "#fef08a");
-          maneGrad.addColorStop(0.5, "#facc15");
-          maneGrad.addColorStop(1, "#ca8a04");
-
-          ctx.fillStyle = maneGrad;
-          ctx.strokeStyle = "#854d0e";
-          ctx.lineWidth = 3;
-
-          const locks = Array.of(-0.85, -0.58, -0.32, 0.32, 0.58, 0.85);
-          for (let i = 0; i < locks.length; i++) {
-            const lx = locks.at(i);
-            const startX = topX + lx * headW * 0.65;
-            const endX = topX + lx * headW * 1.35 + sway;
-            const endY = topY + headW * (1.85 + (i % 2) * 0.35);
-            ctx.beginPath();
-            ctx.moveTo(startX - headW * 0.14, topY);
-            ctx.quadraticCurveTo(endX, topY + headW * 0.8, endX, endY);
-            ctx.quadraticCurveTo(startX + headW * 0.1, topY + headW * 0.9, startX + headW * 0.16, topY + headW * 0.15);
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
+          const maneLocks = Array.of(
+            Array.of(-0.48, 0.10, -1.05 + sway, 1.85, 0.34),
+            Array.of(-0.38, 0.05, -0.82 - sway, 2.15, 0.38),
+            Array.of(-0.22, 0.02, -0.52 + sway, 2.25, 0.36),
+            Array.of(0.22, 0.02, 0.52 - sway, 2.25, 0.36),
+            Array.of(0.38, 0.05, 0.82 + sway, 2.15, 0.38),
+            Array.of(0.48, 0.10, 1.05 - sway, 1.85, 0.34)
+          );
+          for (const m of maneLocks) {
+            drawAnimeLock(m.at(0) * headW, m.at(1) * headW, m.at(2) * headW, m.at(3) * headW, m.at(4) * headW, "#a16207", "#eab308", "#fef08a");
           }
         }
 
-        // 3. Spiky Golden Super Saiyan Hair Crown
-        const spikeCount = ssjLevel === 1 ? 7 : ssjLevel === 2 ? 9 : 8;
-        const spikeLen = headW * (ssjLevel === 1 ? 0.72 : ssjLevel === 2 ? 0.88 : 0.82);
-        const hairGrad = ctx.createLinearGradient(topX, topY - spikeLen, topX, topY + 20);
-        hairGrad.addColorStop(0, "#fef9c3");
-        hairGrad.addColorStop(0.55, "#facc15");
-        hairGrad.addColorStop(1, "#eab308");
-
-        ctx.fillStyle = hairGrad;
-        ctx.strokeStyle = "#a16207";
-        ctx.lineWidth = 2.5;
-
-        for (let i = 0; i < spikeCount; i++) {
-          const frac = (i / (spikeCount - 1)) - 0.5;
-          const baseAng = -Math.PI / 2 + frac * (ssjLevel === 3 ? 1.55 : 1.85);
-          const jitter = Math.sin(now * 0.015 + i * 2) * 3;
-          const bx = topX + Math.cos(baseAng) * (headW * 0.45);
-          const by = topY + Math.sin(baseAng) * (headW * 0.28) + 12;
-          const tipX = topX + Math.cos(baseAng) * (headW * 0.45 + spikeLen) + jitter;
-          const tipY = topY + Math.sin(baseAng) * (headW * 0.35 + spikeLen);
-          const perpX = -Math.sin(baseAng) * (headW * 0.16);
-          const perpY = Math.cos(baseAng) * (headW * 0.16);
-
-          ctx.beginPath();
-          ctx.moveTo(bx - perpX, by - perpY);
-          ctx.lineTo(tipX, tipY);
-          ctx.lineTo(bx + perpX, by + perpY);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
+        const scale = ssjLevel === 1 ? 1.0 : ssjLevel === 2 ? 1.18 : 1.08;
+        const crownLocks = Array.of(
+          Array.of(-0.45, 0.06, -0.82 * scale, -0.35 * scale, 0.25),
+          Array.of(-0.36, -0.02, -0.66 * scale, -0.76 * scale, 0.30),
+          Array.of(-0.20, -0.06, -0.34 * scale, -1.02 * scale, 0.34),
+          Array.of(0.00, -0.08, 0.04 * scale, -1.12 * scale, 0.38),
+          Array.of(0.20, -0.06, 0.38 * scale, -0.98 * scale, 0.34),
+          Array.of(0.36, -0.02, 0.68 * scale, -0.72 * scale, 0.30),
+          Array.of(0.45, 0.06, 0.84 * scale, -0.32 * scale, 0.25)
+        );
+        for (const c of crownLocks) {
+          drawAnimeLock(c.at(0) * headW, c.at(1) * headW, c.at(2) * headW, c.at(3) * headW, c.at(4) * headW, "#b45309", "#facc15", "#fef9c3");
         }
 
-        // 4. SSJ3 Heavy Brow Ridge + Emerald Saiyan Eyes
+        if (ssjLevel === 1) {
+          drawAnimeLock(-0.18, -0.02, -0.32, 0.28, 0.16, "#b45309", "#facc15", "#fef9c3");
+          drawAnimeLock(0.02, -0.02, -0.06, 0.31, 0.17, "#b45309", "#facc15", "#fef9c3");
+          drawAnimeLock(0.20, -0.02, 0.34, 0.26, 0.16, "#b45309", "#facc15", "#fef9c3");
+        } else if (ssjLevel === 2) {
+          drawAnimeLock(-0.34, 0.02, -0.44, 0.34, 0.15, "#b45309", "#facc15", "#fef9c3");
+          drawAnimeLock(0.04, -0.03, -0.04, 0.27, 0.14, "#b45309", "#facc15", "#fef9c3");
+          drawAnimeLock(0.34, 0.02, 0.44, 0.34, 0.15, "#b45309", "#facc15", "#fef9c3");
+        } else {
+          drawAnimeLock(-0.38, 0.04, -0.48, 0.38, 0.16, "#b45309", "#facc15", "#fef9c3");
+          drawAnimeLock(0.38, 0.04, 0.48, 0.38, 0.16, "#b45309", "#facc15", "#fef9c3");
+        }
+        ctx.restore();
+
         if (ssjLevel === 3) {
-          ctx.fillStyle = "#eab308";
+          ctx.fillStyle = "#ca8a04";
           ctx.beginPath();
-          ctx.moveTo(face.at(70).x * canvas.width, face.at(70).y * canvas.height - 6);
+          ctx.moveTo(face.at(70).x * canvas.width, face.at(70).y * canvas.height - 5);
           ctx.lineTo(face.at(107).x * canvas.width, face.at(107).y * canvas.height + 5);
           ctx.lineTo(face.at(336).x * canvas.width, face.at(336).y * canvas.height + 5);
-          ctx.lineTo(face.at(300).x * canvas.width, face.at(300).y * canvas.height - 6);
-          ctx.lineTo(face.at(336).x * canvas.width, face.at(336).y * canvas.height - 12);
-          ctx.lineTo(face.at(107).x * canvas.width, face.at(107).y * canvas.height - 12);
+          ctx.lineTo(face.at(300).x * canvas.width, face.at(300).y * canvas.height - 5);
+          ctx.lineTo(face.at(336).x * canvas.width, face.at(336).y * canvas.height - 11);
+          ctx.lineTo(face.at(107).x * canvas.width, face.at(107).y * canvas.height - 11);
           ctx.closePath();
           ctx.fill();
         }
 
-        // Emerald-Teal Saiyan Irises
         const eyePts = Array.of(face.at(468) || face.at(33), face.at(473) || face.at(263));
         const irisR = Math.max(4, headW * 0.042);
         for (const ep of eyePts) {
@@ -1269,23 +1287,19 @@
           ctx.fill();
         }
 
-        // 5. SSJ2 & SSJ3 Bio-Electric Lightning Bolts
         if (ssjLevel >= 2 && Math.random() > (ssjLevel === 3 ? 0.22 : 0.45)) {
           const boltCount = ssjLevel === 3 ? 3 : 2;
           for (let b = 0; b < boltCount; b++) {
             const a1 = Math.random() * Math.PI * 2;
             const a2 = a1 + (Math.random() - 0.5) * 1.6;
-            const r1 = headW * 0.7;
-            const r2 = auraR * 0.95;
-            const x1 = noseX + Math.cos(a1) * r1, y1 = noseY + Math.sin(a1) * r1;
-            const x2 = noseX + Math.cos(a2) * r2, y2 = noseY + Math.sin(a2) * r2;
+            const x1 = noseX + Math.cos(a1) * (headW * 0.7), y1 = noseY + Math.sin(a1) * (headW * 0.7);
+            const x2 = noseX + Math.cos(a2) * (auraR * 0.95), y2 = noseY + Math.sin(a2) * (auraR * 0.95);
             drawLightningArc(x1, y1, x2, y2, "#38bdf8", ssjLevel === 3 ? 4 : 3);
             drawLightningArc(x1, y1, x2, y2, "#ffffff", 1.8);
           }
         }
       }
 
-      // Golden ki glow on hands
       if (hands && hands.length) {
         for (const h of hands) {
           drawOrb(h.at(9).x * canvas.width, h.at(9).y * canvas.height, 26 + ssjLevel * 8, "#fef08a", "#eab308", 3);
