@@ -346,6 +346,194 @@
         }
       }
     }
+        function startFusion(bx, by, rx, ry, now) {
+      const sep = Math.hypot(bx - rx, by - ry);
+      const startBx = sep < 140 ? Math.min(canvas.width - 70, rx + 160) : bx;
+      fusion = { bx: startBx, by, rx, ry, mx: (startBx + rx) / 2, my: (by + ry) / 2, start: now, dur: 560 };
+      blueOrb = null; redOrb = null; blueDirHold = 0; redDirHold = 0;
+    }
+
+    function processGojoTechniques(hs, now) {
+      if (now < nukeUntil) return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: HOLLOW NUKE", bg: "#6b21a8", text: "#ffffff" };
+      if (launchedPurple) {
+        if (now - launchedPurple.start < launchedPurple.dur) return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
+        launchedPurple = null;
+      }
+      if (fusion) return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+
+      if (now < purpleUntil) {
+        if (hs.length >= 1) {
+          const h0 = hs.at(0), curPalm = palmSize(h0);
+          const ctrlX = (isIdxOnly(h0) ? h0.at(8).x : h0.at(9).x) * canvas.width;
+          const ctrlY = (isIdxOnly(h0) ? h0.at(8).y : h0.at(9).y) * canvas.height;
+          purplePos.x += (ctrlX - purplePos.x) * 0.45;
+          purplePos.y += (ctrlY - purplePos.y) * 0.45;
+
+          const ang = Math.atan2(purplePos.y - canvas.height * 0.5, purplePos.x - canvas.width * 0.5);
+          if (purplePrevAngle !== null) {
+            let dAng = ang - purplePrevAngle;
+            if (dAng > Math.PI) dAng -= Math.PI * 2;
+            if (dAng < -Math.PI) dAng += Math.PI * 2;
+            if (Math.abs(dAng) > 0.025) {
+              purpleSpinAccum += Math.abs(dAng);
+              purpleUntil = Math.max(purpleUntil, now + 2200);
+            } else {
+              purpleSpinAccum = Math.max(0, purpleSpinAccum - 0.03);
+            }
+          }
+          purplePrevAngle = ang;
+
+          if (purpleSpinAccum >= 10.0) {
+            nukeCenter = { x: purplePos.x, y: purplePos.y };
+            nukeStart = now; nukeUntil = now + 5000; purpleUntil = 0; purpleSpinAccum = 0; purplePrevAngle = null;
+            shockwave = { x: nukeCenter.x, y: nukeCenter.y, start: now, dur: 950, mega: true };
+            return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: HOLLOW NUKE", bg: "#6b21a8", text: "#ffffff" };
+          }
+
+          if (prevPalmSize > 0 && curPalm > prevPalmSize * 1.24 && isOpen(h0) && purpleSpinAccum < 3.0) {
+            launchedPurple = { x: purplePos.x, y: purplePos.y, vx: (canvas.width * 0.5 - purplePos.x) * 0.6, vy: (canvas.height * 0.5 - purplePos.y) * 0.6, start: now, dur: 800 };
+            purpleUntil = 0; purpleSpinAccum = 0; purplePrevAngle = null; prevPalmSize = 0;
+            return { char: "Satoru Gojo", title: "IMAGINARY TECHNIQUE: PURPLE!", bg: "#9333ea", text: "#ffffff" };
+          }
+          prevPalmSize = curPalm;
+        }
+        const chargePct = Math.min(99, Math.round((purpleSpinAccum / 10.0) * 100));
+        return { char: "Satoru Gojo", title: chargePct > 15 ? `IMAGINARY TECHNIQUE: PURPLE (SPINNING ${chargePct}%)` : "IMAGINARY TECHNIQUE: PURPLE (SPIN FINGER TO NUKE)", bg: "#9333ea", text: "#ffffff" };
+      }
+
+      prevPalmSize = 0; purpleSpinAccum = 0; purplePrevAngle = null;
+      if (blueOrb && now > blueOrb.until) blueOrb = null;
+      if (redOrb && now > redOrb.until) redOrb = null;
+
+      let foundBlue = null, foundRed = null;
+      hs.forEach((h, idx) => {
+        const dx = h.at(8).x - h.at(0).x, dy = h.at(8).y - h.at(0).y;
+        const idxOut = dist(h.at(8), h.at(0)) > dist(h.at(6), h.at(0)) * 1.05;
+        const othersCurled = isCurled(h, 12, 10) && isCurled(h, 16, 14) && isCurled(h, 20, 18);
+        if (Math.abs(dx) > Math.abs(dy) * 0.85 && idxOut && othersCurled) {
+          if (dx > 0.035) foundBlue = { x: h.at(8).x * canvas.width, y: h.at(8).y * canvas.height, idx };
+          else if (dx < -0.035) foundRed = { x: h.at(8).x * canvas.width, y: h.at(8).y * canvas.height, idx };
+        }
+      });
+
+      if (foundBlue) blueDirHold++; else blueDirHold = Math.max(0, blueDirHold - 1);
+      if (foundRed) redDirHold++; else redDirHold = Math.max(0, redDirHold - 1);
+
+      if (foundBlue && foundRed && blueDirHold >= 1 && redDirHold >= 1) {
+        startFusion(foundBlue.x, foundBlue.y, foundRed.x, foundRed.y, now);
+        return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+      }
+      if (foundBlue && blueDirHold >= 1) {
+        if (!blueOrb) blueOrb = { x: foundBlue.x, y: foundBlue.y, until: now + 4200, handIdx: foundBlue.idx };
+        else { blueOrb.x += (foundBlue.x - blueOrb.x) * 0.45; blueOrb.y += (foundBlue.y - blueOrb.y) * 0.45; blueOrb.until = now + 4200; blueOrb.handIdx = foundBlue.idx; }
+        redOrb = null;
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
+      }
+      if (foundRed && redDirHold >= 1) {
+        if (blueOrb && now <= blueOrb.until) {
+          startFusion(blueOrb.x, blueOrb.y, foundRed.x, foundRed.y, now);
+          return { char: "Satoru Gojo", title: "CONVERGENCE...", bg: "#581c87", text: "#ffffff" };
+        }
+        if (!redOrb) redOrb = { x: foundRed.x, y: foundRed.y, until: now + 650 };
+        else { redOrb.x += (foundRed.x - redOrb.x) * 0.45; redOrb.y += (foundRed.y - redOrb.y) * 0.45; redOrb.until = now + 650; }
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
+      }
+      if (blueOrb && now <= blueOrb.until && hs.length) {
+        const trackHand = hs.at(Math.min(blueOrb.handIdx || 0, hs.length - 1));
+        blueOrb.x += (trackHand.at(8).x * canvas.width - blueOrb.x) * 0.4;
+        blueOrb.y += (trackHand.at(8).y * canvas.height - blueOrb.y) * 0.4;
+        return { char: "Satoru Gojo", title: "CURSED TECHNIQUE LAPSE: BLUE", bg: "#2563eb", text: "#ffffff" };
+      }
+      if (redOrb && now <= redOrb.until) return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
+      return null;
+    }
+    function processFuga(hs, now) {
+      if (now < fugaBlastUntil) return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+      if (fugaArrow) {
+        if (now - fugaArrow.start < fugaArrow.dur) return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+        fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
+        fugaBlastUntil = now + 3500;
+        shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
+        fugaArrow = null;
+        return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
+      }
+      if (fugaBow && now - fugaBow.lastT > 1200) fugaBow = null;
+
+      if (hs.length >= 2) {
+        const a = hs.at(0), b = hs.at(1), avgPalm = (palmSize(a) + palmSize(b)) / 2, paD = dist(a.at(9), b.at(9)), horizDx = Math.abs(a.at(9).x - b.at(9).x);
+        if (paD < avgPalm * 1.35 && a.at(9).y < 0.68 && b.at(9).y < 0.68 && !isSukunaHand(a) && !isSukunaHand(b) && !isIdxOnly(a) && !isIdxOnly(b) && !isOpen(a) && !isOpen(b)) {
+          fugaClaspT = now;
+          fugaBow = { fx: a.at(9).x * canvas.width, fy: a.at(9).y * canvas.height, bx: b.at(9).x * canvas.width, by: b.at(9).y * canvas.height, lastT: now };
+          return { char: "Ryomen Sukuna", title: "■ OPEN... (PULL HANDS APART TO DRAW BOW)", bg: "#ea580c", text: "#ffffff" };
+        }
+        if (now - fugaClaspT < 2200 && horizDx > avgPalm * 2.6) {
+          fugaBow = { fx: a.at(9).x * canvas.width, fy: a.at(9).y * canvas.height, bx: b.at(9).x * canvas.width, by: b.at(9).y * canvas.height, lastT: now };
+          if (horizDx > avgPalm * 3.6 || (isOpen(a) && isOpen(b))) {
+            const angle = Math.atan2(fugaBow.fy - fugaBow.by, fugaBow.fx - fugaBow.bx);
+            const endX = Math.max(80, Math.min(canvas.width - 80, fugaBow.fx + Math.cos(angle) * 760));
+            const endY = Math.max(80, Math.min(canvas.height - 80, fugaBow.fy + Math.sin(angle) * 760));
+            fugaArrow = { x: fugaBow.fx, y: fugaBow.fy, endX, endY, angle, start: now, dur: 340 };
+            fugaBow = null; fugaClaspT = 0;
+            return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
+          }
+          return { char: "Ryomen Sukuna", title: "■ FUGA... (STRETCH WIDE OR OPEN PALMS)", bg: "#ea580c", text: "#ffffff" };
+        }
+      }
+      return null;
+    }
+
+    function processCleaveAndPunch(hs, now) {
+      if (cleaveSlashes.length > 0 && now - lastCleaveTime > 2000) { cleaveSlashes = Array.of(); cleaveComboCount = 0; }
+      let bladeFound = false;
+      for (const h of hs) {
+        const pSize = palmSize(h);
+        if (isExtended(h, 8, 6, 5) && isExtended(h, 12, 10, 9) && isCurled(h, 16, 14) && isCurled(h, 20, 18) && dist(h.at(8), h.at(12)) < pSize * 0.58) {
+          bladeFound = true;
+          const curTip = { x: (h.at(8).x + h.at(12).x) / 2, y: (h.at(8).y + h.at(12).y) / 2, t: now };
+          if (cleavePrevTip && now - cleavePrevTip.t < 220) {
+            const swipeDist = Math.hypot(curTip.x - cleavePrevTip.x, curTip.y - cleavePrevTip.y);
+            if (swipeDist > Math.max(0.025, pSize * 0.26) && now - lastCleaveTime > 150) {
+              ivHoldFrames = 0;
+              if (cleaveComboCount >= 5 || now - lastCleaveTime > 2000) { cleaveSlashes = Array.of(); cleaveComboCount = 1; }
+              else cleaveComboCount++;
+              lastCleaveTime = now;
+              const angle = Math.atan2(curTip.y - cleavePrevTip.y, curTip.x - cleavePrevTip.x);
+              const cx = curTip.x * canvas.width, cy = curTip.y * canvas.height;
+              const shiftDir = (cleaveComboCount % 2 === 0 ? 1 : -1) * (20 + cleaveComboCount * 8);
+              cleaveSlashes.push({ x1: cx - Math.cos(angle) * 900, y1: cy - Math.sin(angle) * 900, x2: cx + Math.cos(angle) * 900, y2: cy + Math.sin(angle) * 900, angle, cx, cy, offset: shiftDir, start: now });
+              cleaveUntil = now + (cleaveComboCount === 5 ? 950 : 1800);
+            }
+          }
+          cleavePrevTip = curTip;
+          break;
+        }
+      }
+      if (!bladeFound) cleavePrevTip = null;
+      if (now < cleaveUntil && cleaveSlashes.length > 0) {
+        return { char: "Ryomen Sukuna", title: cleaveComboCount === 5 ? "CLEAVE! (5x MAX COMBO!)" : `CLEAVE! (${cleaveComboCount}/5 COMBO)`, bg: "#991b1b", text: "#ffffff" };
+      }
+
+      if (hs.length === 1 && isFist(hs.at(0))) {
+        const f = hs.at(0), curPalm = palmSize(f);
+        if (prevFistPalm > 0 && curPalm > prevFistPalm * 1.18 && now > fistCooldownUntil) {
+          fistCooldownUntil = now + 220;
+          const isBlackFlash = Math.random() < (yujiDomainUnlocked ? 0.50 : 0.20);
+          punchEffect = { type: isBlackFlash ? "BLACK_FLASH" : "DIVERGENT_FIST", x: f.at(9).x * canvas.width, y: f.at(9).y * canvas.height, start: now, dur: isBlackFlash ? 1100 : 850 };
+          prevFistPalm = curPalm;
+        } else {
+          prevFistPalm = prevFistPalm === 0 ? curPalm : Math.min(curPalm, prevFistPalm + (curPalm - prevFistPalm) * 0.25);
+        }
+      } else prevFistPalm = 0;
+
+      if (punchEffect && now - punchEffect.start < punchEffect.dur) {
+        return punchEffect.type === "BLACK_FLASH"
+          ? { char: "Yuji Itadori", title: "⚡ BLACK FLASH! ⚡", bg: "#09090b", text: "#ef4444" }
+          : { char: "Yuji Itadori", title: "DIVERGENT FIST!", bg: "#0284c7", text: "#ffffff" };
+      }
+      punchEffect = null;
+      return null;
+    }
+
     function getBlowPower(){
       if(!analyser)return 0;
       analyser.getByteFrequencyData(micData);
