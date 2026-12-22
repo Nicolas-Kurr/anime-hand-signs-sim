@@ -94,6 +94,7 @@
     groxImg.src = "grox.png";
 
     const bigRagaAudio = new Audio("bigraga.mp3");
+        let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
           const personaAudio = new Audio("disturbingthepeace.mp3");
     let personaPlaying = false;
     personaAudio.addEventListener("ended", () => {
