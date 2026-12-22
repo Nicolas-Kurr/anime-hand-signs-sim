@@ -40,7 +40,7 @@
       <div>🏹🔥 <b>Fuga:</b> Clasp hands → Pull wide apart</div>
       <div>👏 <b>Boogie Woogie:</b> Clap both palms</div>
       <div>⏱️ <b>Za Warudo:</b> Say "Za Warudo"</div>
-      <div>🎭 <b>Persona 5:</b> Say "Persona"</div>
+      <div>🎭 <b> 5:</b> Say ""</div>
       <div>🏴‍☠️ <b>Gear 5:</b> Say "Gear 5"</div>
       <div>🟩 <b>Grox:</b> Say "Ayo chill" or "Aight bet"</div>
       <div>☸️ <b>Big Raga:</b> Say "I have potential"</div>
@@ -84,7 +84,7 @@
     let yujiDomainUnlocked = false, prevFistPalm = 0, fistCooldownUntil = 0, punchEffect = null;
     let boogieUntil = 0, boogieCooldown = 0, zaWarudoUntil = 0, pendingSnap = false;
     let smoothLms = Array.of(), handMissFrames = 0;
-    let personaUntil = 0, personaEye = { x: 0.5, y: 0.4 };
+    let Until = 0, personaEye = { x: 0.5, y: 0.4 };
 
     let kfcUntil = 0, nueUntil = 0, ragaUntil = 0, gear5Until = 0, groxUntil = 0, rikaUntil = 0;
     let shadowSummon = null;
@@ -94,7 +94,13 @@
     groxImg.src = "grox.png";
 
     const bigRagaAudio = new Audio("bigraga.mp3");
-        const personaAudio = new Audio("disturbingthepeace.mp3");
+          const personaAudio = new Audio("disturbingthepeace.mp3");
+    let personaPlaying = false;
+    personaAudio.addEventListener("ended", () => {
+      personaPlaying = false;
+      personaUntil = 0;
+    });
+
     function triggerBigRagaMeme() {
       ragaUntil = performance.now() + 7500;
       bigRagaAudio.currentTime = 0;
@@ -188,14 +194,19 @@
           if (voiceStatus && !isEnrolling) {
             voiceStatus.textContent = `${voiceProfile ? "🔒" : "🔓"} Heard: "${transcript}"`;
           }
-                   if (transcript.includes("persona")) {
-            if (now > personaUntil - 800) {
+                             if (transcript.includes("persona")) {
+            if (!personaPlaying) {
+              personaPlaying = true;
               personaAudio.currentTime = 0;
               personaAudio.volume = 0.85;
-              personaAudio.play().catch(() => {});
+              personaAudio.play().catch(() => { personaPlaying = false; });
             }
-            personaUntil = now + 3800;
+            const songMs = (Number.isFinite(personaAudio.duration) && personaAudio.duration > 0)
+              ? personaAudio.duration * 1000
+              : 180000;
+            personaUntil = now + songMs;
           }
+
 
           if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) zaWarudoUntil = now + 4200;
           if (transcript.includes("infinity")) infinityUntil = now + 7000;
@@ -1211,7 +1222,7 @@
     }
 
     function drawPersonaCutIn(eyeNormX, eyeNormY, now) {
-      const elapsed = 2600 - (personaUntil - now), slide = Math.min(1, elapsed / 150), ease = 1 - Math.pow(1 - slide, 3), sliceH = 215 * ease, midY = canvas.height * 0.5;
+           const elapsed = personaAudio.currentTime * 1000 || 200, slide = Math.min(1, elapsed / 150), ease = 1 - Math.pow(1 - slide, 3), sliceH = 215 * ease, midY = canvas.height * 0.5;
       ctx.save(); ctx.translate(canvas.width, 0); ctx.scale(-1, 1);
       ctx.fillStyle = "rgba(8, 8, 10, 0.84)"; ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.fillStyle = "#dc2626";
