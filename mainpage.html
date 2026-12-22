@@ -89,6 +89,7 @@
     let kfcUntil = 0, nueUntil = 0, ragaUntil = 0, gear5Until = 0, groxUntil = 0, rikaUntil = 0;
     let shadowSummon = null;
     let domainShards = Array.of();
+        let ssjLevel = 0, ssjUntil = 0, ssjBurstStart = 0;
 
     const groxImg = new Image();
     groxImg.src = "grox.png";
@@ -211,6 +212,26 @@
           if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) zaWarudoUntil = now + 4200;
           if (transcript.includes("infinity")) infinityUntil = now + 7000;
           if (transcript.includes("gear 5") || transcript.includes("gear five")) gear5Until = now + 7500;
+                    if (transcript.includes("this is super saiyan 1") || transcript.includes("super saiyan 1") || (transcript.includes("super saiyan") && !transcript.includes("2") && !transcript.includes("3"))) {
+            ssjLevel = 1;
+            ssjUntil = now + 18000;
+            ssjBurstStart = now;
+          }
+          if (transcript.includes("this is super saiyan 2") || transcript.includes("super saiyan 2") || transcript.includes("super saiyan two")) {
+            ssjLevel = 2;
+            ssjUntil = now + 18000;
+            ssjBurstStart = now;
+          }
+          if ((ssjLevel >= 1 && (transcript.includes("further beyond") || transcript.includes("ever further beyond") || transcript.includes("even further beyond"))) || transcript.includes("super saiyan 3") || transcript.includes("super saiyan three")) {
+            ssjLevel = 3;
+            ssjUntil = now + 22000;
+            ssjBurstStart = now;
+          }
+          if (transcript.includes("power down") || transcript.includes("base form")) {
+            ssjLevel = 0;
+            ssjUntil = 0;
+          }
+
                    const groxTriggers = Array.of(
             "ayo chill", "a yo chill", "yo chill", "ay yo chill", "ayo, chill",
             "aight bet", "alright bet", "all right bet", "i bet", "tight bet", "aight",
@@ -756,7 +777,14 @@
       if (now < nueUntil) return { char: "Megumi Fushiguro", title: "🦅⚡ NUE! (TEN SHADOWS)", bg: "#312e81", text: "#facc15" };
       if (shadowSummon && now < shadowSummon.until) return { char: "Megumi Fushiguro", title: `${shadowSummon.name}!`, bg: shadowSummon.color, text: "#ffffff" };
       if (now < gear5Until) return { char: "Monkey D. Luffy", title: "🥁 GEAR 5: SUN GOD NIKA! 🥁", bg: "#f8fafc", text: "#7e22ce" };
-      if (now < groxUntil) return { char: "Grox", title: "🟩 AYO CHILL / AIGHT BET (GROX MODE) 🟩", bg: "#15803d", text: "#fef08a" };
+               if (ssjLevel > 0 && now < ssjUntil) {
+        if (ssjLevel === 1) return { char: "Son Goku", title: "⚡ SUPER SAIYAN 1! ⚡", bg: "#ca8a04", text: "#fef08a" };
+        if (ssjLevel === 2) return { char: "Son Goku", title: "⚡⚡ SUPER SAIYAN 2! ⚡⚡", bg: "#eab308", text: "#ffffff" };
+        if (ssjLevel === 3) return { char: "Son Goku", title: "🔥⚡ SUPER SAIYAN 3 — EVEN FURTHER BEYOND! ⚡🔥", bg: "#f59e0b", text: "#ffffff" };
+      } else if (now >= ssjUntil) {
+        ssjLevel = 0;
+      }
+      if (now < groxUntil) return { char: "Grox", title: "🟩 AYO CHILL 🟩", bg: "#15803d", text: "#fef08a" };
       if (now < fnafUntil) return { char: "Freddy Fazbear", title: "JOIN US FOR A BITE!", bg: "#9333ea", text: "#ffffff" };
       if(now<jpUntil)return{char:"Kinji Hakari",title:"I JUST HIT THE JACKPOT!",bg:"#16a34a",text:"#fef08a"};
       if(now<fireUntil)return{char:"Sasuke / Itachi Uchiha",title:"FIRE STYLE: FIREBALL JUTSU!",fire:true,text:"#ffffff"};
@@ -1102,6 +1130,170 @@
       ctx.stroke();
       ctx.restore();
     }
+        function drawSuperSaiyan(face, hands, now) {
+      if (ssjLevel <= 0 || now >= ssjUntil) return;
+      const burstElapsed = now - ssjBurstStart;
+
+      ctx.save();
+      // Power-up burst flash & expanding golden shockwave ring
+      if (burstElapsed < 850) {
+        const bt = burstElapsed / 850;
+        const flashAlpha = (1 - bt) * (ssjLevel === 3 ? 0.55 : 0.32);
+        ctx.fillStyle = `rgba(254, 240, 138, ${flashAlpha})`;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        if (face) {
+          ctx.strokeStyle = `rgba(250, 204, 21, ${1 - bt})`;
+          ctx.lineWidth = (1 - bt) * (10 + ssjLevel * 6);
+          ctx.beginPath();
+          ctx.arc(face.at(1).x * canvas.width, face.at(1).y * canvas.height, 40 + bt * 520, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+
+      if (face) {
+        const topX = face.at(10).x * canvas.width;
+        const topY = face.at(10).y * canvas.height;
+        const noseX = face.at(1).x * canvas.width;
+        const noseY = face.at(1).y * canvas.height;
+        const headW = Math.max(95, Math.hypot((face.at(234).x - face.at(454).x) * canvas.width, (face.at(234).y - face.at(454).y) * canvas.height));
+
+        // 1. Flaring Golden Saiyan Aura around body
+        const auraR = headW * (1.85 + ssjLevel * 0.42) + Math.sin(now * 0.025) * 10;
+        const auraGrad = ctx.createRadialGradient(noseX, noseY + headW * 0.6, headW * 0.3, noseX, noseY + headW * 0.6, auraR);
+        auraGrad.addColorStop(0, "rgba(254, 249, 195, 0.15)");
+        auraGrad.addColorStop(0.55, `rgba(250, 204, 21, ${0.22 + ssjLevel * 0.08})`);
+        auraGrad.addColorStop(0.85, `rgba(234, 179, 8, ${0.18 + ssjLevel * 0.06})`);
+        auraGrad.addColorStop(1, "rgba(234, 179, 8, 0)");
+        ctx.fillStyle = auraGrad;
+        ctx.beginPath();
+        ctx.ellipse(noseX, noseY + headW * 0.65, auraR * 0.85, auraR * 1.25, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rising golden ki sparks
+        for (let i = 0; i < 6 + ssjLevel * 4; i++) {
+          const sx = noseX + Math.sin(i * 1.9 + now * 0.004) * auraR * 0.72;
+          const sy = canvas.height - ((now * (0.28 + ssjLevel * 0.08) + i * 95) % (canvas.height * 0.85));
+          ctx.fillStyle = i % 2 === 0 ? "#fef08a" : "#facc15";
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.5 + ssjLevel, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 2. SSJ3 Long Flowing Golden Mane (behind head)
+        if (ssjLevel === 3) {
+          const sway = Math.sin(now * 0.008) * 12;
+          const maneGrad = ctx.createLinearGradient(topX, topY - headW * 0.4, topX, topY + headW * 2.4);
+          maneGrad.addColorStop(0, "#fef08a");
+          maneGrad.addColorStop(0.5, "#facc15");
+          maneGrad.addColorStop(1, "#ca8a04");
+
+          ctx.fillStyle = maneGrad;
+          ctx.strokeStyle = "#854d0e";
+          ctx.lineWidth = 3;
+
+          const locks = Array.of(-0.85, -0.58, -0.32, 0.32, 0.58, 0.85);
+          for (let i = 0; i < locks.length; i++) {
+            const lx = locks.at(i);
+            const startX = topX + lx * headW * 0.65;
+            const endX = topX + lx * headW * 1.35 + sway;
+            const endY = topY + headW * (1.85 + (i % 2) * 0.35);
+            ctx.beginPath();
+            ctx.moveTo(startX - headW * 0.14, topY);
+            ctx.quadraticCurveTo(endX, topY + headW * 0.8, endX, endY);
+            ctx.quadraticCurveTo(startX + headW * 0.1, topY + headW * 0.9, startX + headW * 0.16, topY + headW * 0.15);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+          }
+        }
+
+        // 3. Spiky Golden Super Saiyan Hair Crown
+        const spikeCount = ssjLevel === 1 ? 7 : ssjLevel === 2 ? 9 : 8;
+        const spikeLen = headW * (ssjLevel === 1 ? 0.72 : ssjLevel === 2 ? 0.88 : 0.82);
+        const hairGrad = ctx.createLinearGradient(topX, topY - spikeLen, topX, topY + 20);
+        hairGrad.addColorStop(0, "#fef9c3");
+        hairGrad.addColorStop(0.55, "#facc15");
+        hairGrad.addColorStop(1, "#eab308");
+
+        ctx.fillStyle = hairGrad;
+        ctx.strokeStyle = "#a16207";
+        ctx.lineWidth = 2.5;
+
+        for (let i = 0; i < spikeCount; i++) {
+          const frac = (i / (spikeCount - 1)) - 0.5;
+          const baseAng = -Math.PI / 2 + frac * (ssjLevel === 3 ? 1.55 : 1.85);
+          const jitter = Math.sin(now * 0.015 + i * 2) * 3;
+          const bx = topX + Math.cos(baseAng) * (headW * 0.45);
+          const by = topY + Math.sin(baseAng) * (headW * 0.28) + 12;
+          const tipX = topX + Math.cos(baseAng) * (headW * 0.45 + spikeLen) + jitter;
+          const tipY = topY + Math.sin(baseAng) * (headW * 0.35 + spikeLen);
+          const perpX = -Math.sin(baseAng) * (headW * 0.16);
+          const perpY = Math.cos(baseAng) * (headW * 0.16);
+
+          ctx.beginPath();
+          ctx.moveTo(bx - perpX, by - perpY);
+          ctx.lineTo(tipX, tipY);
+          ctx.lineTo(bx + perpX, by + perpY);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+
+        // 4. SSJ3 Heavy Brow Ridge + Emerald Saiyan Eyes
+        if (ssjLevel === 3) {
+          ctx.fillStyle = "#eab308";
+          ctx.beginPath();
+          ctx.moveTo(face.at(70).x * canvas.width, face.at(70).y * canvas.height - 6);
+          ctx.lineTo(face.at(107).x * canvas.width, face.at(107).y * canvas.height + 5);
+          ctx.lineTo(face.at(336).x * canvas.width, face.at(336).y * canvas.height + 5);
+          ctx.lineTo(face.at(300).x * canvas.width, face.at(300).y * canvas.height - 6);
+          ctx.lineTo(face.at(336).x * canvas.width, face.at(336).y * canvas.height - 12);
+          ctx.lineTo(face.at(107).x * canvas.width, face.at(107).y * canvas.height - 12);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Emerald-Teal Saiyan Irises
+        const eyePts = Array.of(face.at(468) || face.at(33), face.at(473) || face.at(263));
+        const irisR = Math.max(4, headW * 0.042);
+        for (const ep of eyePts) {
+          const ex = ep.x * canvas.width, ey = ep.y * canvas.height;
+          ctx.fillStyle = "#10b981";
+          ctx.beginPath();
+          ctx.arc(ex, ey, irisR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#064e3b";
+          ctx.beginPath();
+          ctx.arc(ex, ey, irisR * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 5. SSJ2 & SSJ3 Bio-Electric Lightning Bolts
+        if (ssjLevel >= 2 && Math.random() > (ssjLevel === 3 ? 0.22 : 0.45)) {
+          const boltCount = ssjLevel === 3 ? 3 : 2;
+          for (let b = 0; b < boltCount; b++) {
+            const a1 = Math.random() * Math.PI * 2;
+            const a2 = a1 + (Math.random() - 0.5) * 1.6;
+            const r1 = headW * 0.7;
+            const r2 = auraR * 0.95;
+            const x1 = noseX + Math.cos(a1) * r1, y1 = noseY + Math.sin(a1) * r1;
+            const x2 = noseX + Math.cos(a2) * r2, y2 = noseY + Math.sin(a2) * r2;
+            drawLightningArc(x1, y1, x2, y2, "#38bdf8", ssjLevel === 3 ? 4 : 3);
+            drawLightningArc(x1, y1, x2, y2, "#ffffff", 1.8);
+          }
+        }
+      }
+
+      // Golden ki glow on hands
+      if (hands && hands.length) {
+        for (const h of hands) {
+          drawOrb(h.at(9).x * canvas.width, h.at(9).y * canvas.height, 26 + ssjLevel * 8, "#fef08a", "#eab308", 3);
+        }
+      }
+      ctx.restore();
+    }
+
 
     function drawGroxHead(face) {
       if (!face) return;
@@ -1361,6 +1553,7 @@
         if (now < zaWarudoUntil) drawZaWarudo(now);
         if (now < ragaUntil) drawMahoragaWheel(face, now);
         if (now < gear5Until) drawGear5Hair(face, now);
+                if (ssjLevel > 0 && now < ssjUntil) drawSuperSaiyan(face, displayHands, now);
         if (now < groxUntil) drawGroxHead(face);
         if (now < rikaUntil) drawRikaManifestation(displayHands, now);
         if (now < nueUntil) drawNue(displayHands, now);
