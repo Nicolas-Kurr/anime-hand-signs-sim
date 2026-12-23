@@ -638,13 +638,17 @@
       if (redOrb && now <= redOrb.until) return { char: "Satoru Gojo", title: "CURSED TECHNIQUE REVERSAL: RED", bg: "#dc2626", text: "#ffffff" };
       return null;
     }
-    function processFuga(hs, now) {
+            function processFuga(hs, now) {
+      if (fugaBlastUntil > 0 && now >= fugaBlastUntil) {
+        fugaBlastUntil = 0;
+        fugaBlastCenter = null;
+      }
       if (now < fugaBlastUntil) return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
       if (fugaArrow) {
         if (now - fugaArrow.start < fugaArrow.dur) return { char: "Ryomen Sukuna", title: "■ FUGA — OPEN!", fire: true, text: "#ffffff" };
         fugaBlastCenter = { x: fugaArrow.endX, y: fugaArrow.endY };
-        fugaBlastUntil = now + 3500;
-        shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 750, mega: true, fire: true };
+        fugaBlastUntil = now + 2400;
+        shockwave = { x: fugaArrow.endX, y: fugaArrow.endY, start: now, dur: 650, mega: true, fire: true };
         fugaArrow = null;
         return { char: "Ryomen Sukuna", title: "■ FUGA (DIVINE FLAME)", fire: true, text: "#ffffff" };
       }
@@ -672,6 +676,7 @@
       }
       return null;
     }
+
 
     function processCleaveAndPunch(hs, now) {
       if (cleaveSlashes.length > 0 && now - lastCleaveTime > 2000) { cleaveSlashes = Array.of(); cleaveComboCount = 0; }
@@ -2373,6 +2378,13 @@
           triggerHakariDomain(now);
         }
         hakariWasActive = Boolean(hakariActive);
+             const fireActive = now < fireUntil;
+     if (fireActive && !fireWasActive) {
+       fireStartTime = now;
+       playFireballSFX();
+     }
+     fireWasActive = Boolean(fireActive);
+
 
 
         // If any OTHER Domain Expansion is triggered, clear Hakari's persistent green aura
@@ -2390,6 +2402,10 @@
         if (hakariJackpotAura || (hakariSlotState && now < hakariSlotState.showUntil)) {
           drawHakariCinema(faces, displayHands, now);
         }
+             if (fireActive) {
+       drawFireballCinema(faces, now);
+     }
+
 
 
         if(act){
