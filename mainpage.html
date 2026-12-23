@@ -791,7 +791,7 @@
         else if(step===1&&isOpen(a)&&isOpen(b)&&pD<.22){step=2;stepT=now;}
         else if(step===2&&isIdxOnly(a)&&isIdxOnly(b)&&iD<.11){step=3;stepT=now;}
       }
-        if (step === 3) {
+              if (step === 3) {
         const blowPower = getBlowPower();
         if (blowPower > 16) {
           step = 0;
@@ -799,6 +799,8 @@
           return { char: "Sasuke / Itachi Uchiha", title: "FIRE STYLE: FIREBALL JUTSU!", fire: true, text: "#ffffff" };
         }
       }
+    }
+
 
 
       function findDomainClash(hs, face) {
