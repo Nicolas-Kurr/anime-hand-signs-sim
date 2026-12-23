@@ -176,6 +176,31 @@
     let shrineStrips = Array.of();
     let shrineWasActive = false;
     let shrineStartTime = 0;
+        let hakariWasActive = false;
+    let hakariStartTime = 0;
+    let hakariJackpotAura = false;
+    let hakariSlotState = null;
+
+    function playHakariSFX(isWin) {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const t = ac.currentTime;
+        const notes = isWin ? Array.of(523.25, 659.25, 783.99, 1046.50, 1318.51) : Array.of(440, 554.37, 659.25);
+        notes.forEach((freq, idx) => {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(freq, t + idx * 0.08);
+          gain.gain.setValueAtTime(0.22, t + idx * 0.08);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + 0.45);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t + idx * 0.08);
+          osc.stop(t + idx * 0.08 + 0.48);
+        });
+      } catch (_) {}
+    }
+
 
     function playShrineSFX() {
       try {
@@ -1923,6 +1948,214 @@
       }
     }
 
+    function triggerHakariDomain(now) {
+      if (hakariSlotState && now < hakariSlotState.showUntil) return;
+      hakariStartTime = now;
+      playHakariSFX(false);
+
+      const triples = Array.of(111, 222, 333, 444, 555, 666, 777, 888, 999);
+      const nums = Array.of(
+        Math.floor(Math.random() * 900) + 100,
+        Math.floor(Math.random() * 900) + 100,
+        Math.floor(Math.random() * 900) + 100
+      );
+
+      // ~55% chance one of the 3 counters lands on 111..999 so Jackpot feels hype & achievable
+      if (Math.random() < 0.55) {
+        const winIdx = Math.floor(Math.random() * 3);
+        const winNum = triples.at(Math.floor(Math.random() * triples.length));
+        nums.splice(winIdx, 1, winNum);
+      }
+
+      const winningNum = nums.find(n => triples.includes(n)) || null;
+
+      hakariSlotState = {
+        numbers: nums,
+        locked: Array.of(false, false, false),
+        evaluated: false,
+        winningNum,
+        isTriple: winningNum !== null,
+        showUntil: now + 4800
+      };
+    }
+
+    function drawHakariCinema(faces, hands, now) {
+      const elapsed = now - hakariStartTime;
+      const cx = canvas.width * 0.5, cy = canvas.height * 0.5;
+
+      // 1. Opening Pachinko Pink-Gold Impact Frame (first 160ms)
+      if (hakariSlotState && elapsed < 160) {
+        ctx.fillStyle = elapsed < 80 ? "#ec4899" : "#facc15";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 6;
+        for (let i = 0; i < 28; i++) {
+          const a = (i / 28) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * 50, cy + Math.sin(a) * 50);
+          ctx.lineTo(cx + Math.cos(a) * canvas.width, cy + Math.sin(a) * canvas.width);
+          ctx.stroke();
+        }
+        return;
+      }
+
+      // 2. Infinite Cursed Energy Green Aura Around Player (persists until another Domain!)
+      if (hakariJackpotAura) {
+        const pulse = Math.sin(now * 0.025) * 14;
+        const auraGrad = ctx.createRadialGradient(cx, cy + 40, 60, cx, cy + 40, canvas.width * 0.55 + pulse);
+        auraGrad.addColorStop(0, "rgba(16, 185, 129, 0.05)");
+        auraGrad.addColorStop(0.55, "rgba(16, 185, 129, 0.34)");
+        auraGrad.addColorStop(0.85, "rgba(5, 150, 105, 0.25)");
+        auraGrad.addColorStop(1, "rgba(4, 120, 87, 0)");
+        ctx.fillStyle = auraGrad;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Person cutout wrapped in neon green cursed energy
+        if (seg && video.videoWidth > 0) {
+          try {
+            const segRes = seg.segmentForVideo(video, now);
+            const mask = segRes.categoryMask;
+            if (mask) {
+              const mw = mask.width, mh = mask.height;
+              const maskArr = mask.getAsUint8Array();
+              pctx.clearRect(0, 0, personCanvas.width, personCanvas.height);
+              pctx.drawImage(video, 0, 0, personCanvas.width, personCanvas.height);
+              const imgData = pctx.getImageData(0, 0, personCanvas.width, personCanvas.height);
+              const px = imgData.data;
+              for (let y = 0; y < personCanvas.height; y++) {
+                const my = Math.min(mh - 1, Math.floor((y / personCanvas.height) * mh));
+                for (let x = 0; x < personCanvas.width; x++) {
+                  const mx = Math.min(mw - 1, Math.floor((x / personCanvas.width) * mw));
+                  if (maskArr.at(my * mw + mx) > 0) {
+                    px[(y * personCanvas.width + x) * 4 + 3] = 0;
+                  }
+                }
+              }
+              pctx.putImageData(imgData, 0, 0);
+
+              ctx.save();
+              ctx.shadowColor = "#10b981";
+              ctx.shadowBlur = 32;
+              ctx.drawImage(personCanvas, 0, 0, canvas.width, canvas.height);
+              ctx.restore();
+            }
+          } catch (_) {}
+        }
+
+        // Rising emerald cursed energy flames & green lightning
+        ctx.save();
+        for (let i = 0; i < 28; i++) {
+          const fx = ((i * 97 + Math.sin(now * 0.005 + i) * 35) % canvas.width + canvas.width) % canvas.width;
+          const fy = canvas.height - ((now * 0.34 + i * 70) % canvas.height);
+          ctx.fillStyle = i % 2 === 0 ? "rgba(52, 211, 153, 0.85)" : "rgba(250, 204, 21, 0.75)";
+          ctx.beginPath();
+          ctx.arc(fx, fy, 3 + (i % 3), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (Math.random() > 0.35) {
+          const lx1 = cx + (Math.random() - 0.5) * 380;
+          const ly1 = cy + (Math.random() - 0.5) * 320;
+          const lx2 = lx1 + (Math.random() - 0.5) * 220;
+          const ly2 = ly1 - 120 - Math.random() * 140;
+          drawLightningArc(lx1, ly1, lx2, ly2, "#10b981", 4);
+          drawLightningArc(lx1, ly1, lx2, ly2, "#fef08a", 2);
+        }
+        ctx.restore();
+
+        if (hands && hands.length) {
+          for (const h of hands) {
+            drawOrb(h.at(9).x * canvas.width, h.at(9).y * canvas.height, 34, "#a7f3d0", "#10b981", 4);
+          }
+        }
+      }
+
+      // 3. 3-Counter Pachinko Slot Machine (Each counter rolls a 3-digit number like 467 | 888 | 932)
+      if (hakariSlotState && now < hakariSlotState.showUntil) {
+        const s = hakariSlotState;
+        const lockTimes = Array.of(1100, 1850, 2600);
+        for (let r = 0; r < 3; r++) {
+          if (!s.locked.at(r) && elapsed >= lockTimes.at(r)) {
+            s.locked.splice(r, 1, true);
+            playHakariSFX(false);
+          }
+        }
+
+        if (s.locked.at(2) && !s.evaluated) {
+          s.evaluated = true;
+          if (s.isTriple) {
+            hakariJackpotAura = true;
+            playHakariSFX(true);
+            shockwave = { x: cx, y: cy, start: now, dur: 900, mega: true };
+          }
+        }
+
+        // Draw un-mirrored Slot Machine Cabinet near top-center so numbers read cleanly
+        ctx.save();
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+
+        const boxW = 470, boxH = 160;
+        const bx = cx - boxW * 0.5, by = 36;
+
+        const frameGrad = ctx.createLinearGradient(bx, by, bx + boxW, by + boxH);
+        frameGrad.addColorStop(0, "#be185d");
+        frameGrad.addColorStop(0.5, "#701a75");
+        frameGrad.addColorStop(1, "#9d174d");
+        ctx.fillStyle = frameGrad;
+        ctx.strokeStyle = s.evaluated && s.isTriple ? "#10b981" : "#facc15";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.roundRect(bx, by, boxW, boxH, 16);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = "900 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("🎰 IDLE DEATH GAMBLE — HIT 111–999 🎰", cx, by + 24);
+
+        const reelW = 132, reelH = 86, gap = 16;
+        const startX = cx - (reelW * 3 + gap * 2) * 0.5;
+        const reelY = by + 36;
+        const triples = Array.of(111, 222, 333, 444, 555, 666, 777, 888, 999);
+
+        for (let r = 0; r < 3; r++) {
+          const rx = startX + r * (reelW + gap);
+          const isLocked = s.locked.at(r);
+          const numVal = isLocked
+            ? s.numbers.at(r)
+            : (Math.floor(now * 0.43 + r * 271) % 900) + 100;
+          const isHit = isLocked && triples.includes(numVal);
+
+          ctx.fillStyle = isHit ? "#ecfdf5" : isLocked ? "#ffffff" : "#1e1b4b";
+          ctx.strokeStyle = isHit ? "#10b981" : isLocked ? "#facc15" : "#f472b6";
+          ctx.lineWidth = isHit ? 5 : 3.5;
+          ctx.beginPath();
+          ctx.roundRect(rx, reelY, reelW, reelH, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = "900 46px system-ui, sans-serif";
+          ctx.fillStyle = isHit ? "#059669" : isLocked ? "#dc2626" : "#38bdf8";
+          ctx.fillText(String(numVal), rx + reelW * 0.5, reelY + 60);
+        }
+
+        ctx.font = "900 16px system-ui, sans-serif";
+        if (s.evaluated) {
+          if (s.isTriple) {
+            ctx.fillStyle = "#34d399";
+            ctx.fillText(`🔥 ${s.numbers.join(" | ")} — JACKPOT (${s.winningNum})! INFINITE CE! 🔥`, cx, by + boxH - 10);
+          } else {
+            ctx.fillStyle = "#fda4af";
+            ctx.fillText(`${s.numbers.join(" | ")} — NO TRIPLE (CAST AGAIN)`, cx, by + boxH - 10);
+          }
+        } else {
+          ctx.fillStyle = "#fde047";
+          ctx.fillText("SPINNING 3 COUNTERS...", cx, by + boxH - 10);
+        }
+        ctx.restore();
+      }
+    }
 
     function drawGroxHead(face) {
       if (!face) return;
@@ -2135,12 +2368,27 @@
           triggerShrineBreak(now);
         }
         shrineWasActive = Boolean(shrineActive);
+              const hakariActive = act && (act.title === "IDLE DEATH GAMBLE" || act.title.includes("IDLE DEATH GAMBLE WINS!"));
+        if (hakariActive && !hakariWasActive) {
+          triggerHakariDomain(now);
+        }
+        hakariWasActive = Boolean(hakariActive);
+
+
+        // If any OTHER Domain Expansion is triggered, clear Hakari's persistent green aura
+        if (act && act.isDomain && !hakariActive && !act.clash) {
+          hakariJackpotAura = false;
+        }
+
 
         if (ivActive || ivBreakShards.length > 0) {
           drawUnlimitedVoidBg(faces, now);
         }
         if (shrineActive || shrineStrips.length > 0) {
           drawMalevolentShrineBg(faces, now);
+        }
+        if (hakariJackpotAura || (hakariSlotState && now < hakariSlotState.showUntil)) {
+          drawHakariCinema(faces, displayHands, now);
         }
 
 
