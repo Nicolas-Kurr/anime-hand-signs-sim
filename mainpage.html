@@ -65,6 +65,17 @@
     <div id="domain-banner"></div>
   </div>
   <script type="module">
+        const _origArc = CanvasRenderingContext2D.prototype.arc;
+    CanvasRenderingContext2D.prototype.arc = function(x, y, r, sAngle, eAngle, counterclockwise) {
+      return _origArc.call(this, x, y, Math.max(0, r || 0), sAngle, eAngle, counterclockwise);
+    };
+    const _origGrad = CanvasRenderingContext2D.prototype.createRadialGradient;
+    CanvasRenderingContext2D.prototype.createRadialGradient = function(x0, y0, r0, x1, y1, r1) {
+      const safeR0 = Math.max(0, r0 || 0);
+      const safeR1 = Math.max(safeR0 + 0.001, r1 || 0);
+      return _origGrad.call(this, x0, y0, safeR0, x1, y1, safeR1);
+    };
+
         const CDN=["https:/","cdn.jsdelivr.net","npm","@mediapipe","tasks-vision@0.10.14"].join("/");
     const HOST=["storage","googleapis","com"].join(".");
     const HAND_MOD=["https:/",HOST,"mediapipe-models","hand_landmarker","hand_landmarker","float16","1","hand_landmarker.task"].join("/");
@@ -382,7 +393,9 @@
               : 180000;
             personaUntil = now + songMs;
           }
-
+          if (transcript.includes("fireball") || transcript.includes("fire style") || transcript.includes("katon")) {
+            fireUntil = now + 3600;
+          }
 
           if (transcript.includes("za warudo") || transcript.includes("the world") || transcript.includes("time stop")) zaWarudoUntil = now + 4200;
           if (transcript.includes("infinity")) infinityUntil = now + 7000;
@@ -428,14 +441,20 @@
           if (transcript.includes("i have potential")) triggerBigRagaMeme();
           if (transcript.includes("snap")) pendingSnap = true;
           if (transcript.includes("domain expansion")) {
+            
             const recentVec = (now - lastSpokenTime < 2500) ? lastSpokenVec : getVoiceVector();
             if (matchesNoahVoice(recentVec)) kfcUntil = now + 5500;
             else if (voiceStatus) voiceStatus.textContent = "⛔ Voice Mismatch (Not Noah)";
           }
         }
       };
-      rec.onerror = (err) => { if (voiceStatus) voiceStatus.textContent = `Mic Speech Err: ${err.error}`; };
-      rec.onend = () => { try { rec.start(); } catch (_) {} };
+              rec.onerror = () => {};
+        rec.onend = () => {
+          if (video && video.srcObject) {
+            try { rec.start(); } catch (_) {}
+          }
+        };
+
       startBtn.addEventListener("click", () => { try { rec.start(); } catch (_) {} });
     }
 
