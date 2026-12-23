@@ -435,12 +435,16 @@
         freqData = new Uint8Array(analyser.frequencyBinCount);
         src.connect(analyser);
 
-               statusText.textContent = "Status: 2/4 Loading MediaPipe Vision...";
+                      statusText.textContent = "Status: 2/4 Loading MediaPipe Vision...";
         const HOST = "https://googleapis.com";
         const CDNS = Array.of(
-          "https://esm.run",
-          "https://unpkg.com",
-          "https://jsdelivr.net"
+          "https://jsdelivr.net",
+          "https://unpkg.com"
+        );
+        const HAND_MOD = ["https:/", HOST, "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "latest", "hand_landmarker.task"].join("/");
+        const FACE_MOD = ["https:/", HOST, "mediapipe-models", "face_landmarker", "face_landmarker", "float16", "latest", "face_landmarker.task"].join("/");
+        const SEG_MOD = ["https:/", HOST, "mediapipe-models", "image_segmenter", "selfie_segmenter", "float16", "latest", "selfie_segmenter.tflite"].join("/");
+
         );
         const HAND_MOD = ["https:/", HOST, "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "latest", "hand_landmarker.task"].join("/");
         const FACE_MOD = ["https:/", HOST, "mediapipe-models", "face_landmarker", "face_landmarker", "float16", "latest", "face_landmarker.task"].join("/");
