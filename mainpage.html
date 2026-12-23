@@ -180,6 +180,51 @@
     let hakariStartTime = 0;
     let hakariJackpotAura = false;
     let hakariSlotState = null;
+        let fireWasActive = false;
+    let fireStartTime = 0;
+
+    function playFireballSFX() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const t = ac.currentTime;
+
+        const bufferSize = ac.sampleRate * 1.6;
+        const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ac.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = ac.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(180, t);
+        filter.frequency.exponentialRampToValueAtTime(1100, t + 0.35);
+        filter.frequency.exponentialRampToValueAtTime(140, t + 1.55);
+
+        const gain = ac.createGain();
+        gain.gain.setValueAtTime(0.01, t);
+        gain.gain.linearRampToValueAtTime(0.42, t + 0.25);
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 1.58);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(ac.destination);
+        noise.start(t);
+
+        const chime = ac.createOscillator();
+        const cGain = ac.createGain();
+        chime.type = "sine";
+        chime.frequency.setValueAtTime(980, t);
+        chime.frequency.exponentialRampToValueAtTime(620, t + 0.3);
+        cGain.gain.setValueAtTime(0.14, t);
+        cGain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+        chime.connect(cGain);
+        cGain.connect(ac.destination);
+        chime.start(t);
+        chime.stop(t + 0.35);
+      } catch (_) {}
+    }
+
 
     function playHakariSFX(isWin) {
       try {
