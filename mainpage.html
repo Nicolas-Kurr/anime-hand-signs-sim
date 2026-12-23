@@ -155,7 +155,8 @@
         chimeGain.connect(ac.destination);
         chime.start(t);
         chime.stop(t + 0.65);
-    const shrineImg = new Image();
+        
+       const shrineImg = new Image();
     shrineImg.src = "malevolentshrine.png?v=1";
     let shrineStrips = Array.of();
     let shrineWasActive = false;
@@ -165,8 +166,6 @@
       try {
         const ac = new (window.AudioContext || window.webkitAudioContext)();
         const t = ac.currentTime;
-
-        // Heavy demonic shrine bell / gong strike
         const freqs = Array.of(68, 102, 154, 231);
         for (const f of freqs) {
           const osc = ac.createOscillator();
@@ -181,43 +180,9 @@
           osc.start(t);
           osc.stop(t + 2.35);
         }
-
-        // Sharp katana slash hiss
-        const bufferSize = ac.sampleRate * 0.35;
-        const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
-        const data = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-        const noise = ac.createBufferSource();
-        noise.buffer = noiseBuffer;
-        const filter = ac.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.setValueAtTime(3200, t);
-        filter.frequency.exponentialRampToValueAtTime(600, t + 0.35);
-        const nGain = ac.createGain();
-        nGain.gain.setValueAtTime(0.28, t);
-        nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
-        noise.connect(filter);
-        filter.connect(nGain);
-        nGain.connect(ac.destination);
-        noise.start(t);
       } catch (_) {}
     }
 
-        // Deep Infinite Void sub-bass void hum
-        const sub = ac.createOscillator();
-        const subGain = ac.createGain();
-        sub.type = "triangle";
-        sub.frequency.setValueAtTime(75, t);
-        sub.frequency.exponentialRampToValueAtTime(34, t + 1.8);
-        subGain.gain.setValueAtTime(0.01, t);
-        subGain.gain.linearRampToValueAtTime(0.45, t + 0.25);
-        subGain.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
-        sub.connect(subGain);
-        subGain.connect(ac.destination);
-        sub.start(t);
-        sub.stop(t + 2.15);
-      } catch (_) {}
-    }
 
     const bigRagaAudio = new Audio("bigraga.mp3");
           const personaAudio = new Audio("disturbingthepeace.mp3");
