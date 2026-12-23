@@ -139,11 +139,10 @@
     let ivWasActive = false;
     let ivStartTime = 0;
 
-    function playInfiniteVoidSFX() {
+      function playInfiniteVoidSFX() {
       try {
         const ac = new (window.AudioContext || window.webkitAudioContext)();
         const t = ac.currentTime;
-        // High crystalline shatter chime
         const chime = ac.createOscillator();
         const chimeGain = ac.createGain();
         chime.type = "sine";
@@ -155,8 +154,24 @@
         chimeGain.connect(ac.destination);
         chime.start(t);
         chime.stop(t + 0.65);
-        
-       const shrineImg = new Image();
+
+        const sub = ac.createOscillator();
+        const subGain = ac.createGain();
+        sub.type = "triangle";
+        sub.frequency.setValueAtTime(75, t);
+        sub.frequency.exponentialRampToValueAtTime(34, t + 1.8);
+        subGain.gain.setValueAtTime(0.01, t);
+        subGain.gain.linearRampToValueAtTime(0.45, t + 0.25);
+        subGain.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
+        sub.connect(subGain);
+        subGain.connect(ac.destination);
+        sub.start(t);
+        sub.stop(t + 2.15);
+      } catch (_) {}
+    }
+
+    const shrineImg = new Image();
+
     shrineImg.src = "malevolentshrine.png?v=1";
     let shrineStrips = Array.of();
     let shrineWasActive = false;
