@@ -155,6 +155,53 @@
         chimeGain.connect(ac.destination);
         chime.start(t);
         chime.stop(t + 0.65);
+    const shrineImg = new Image();
+    shrineImg.src = "malevolentshrine.png?v=1";
+    let shrineStrips = Array.of();
+    let shrineWasActive = false;
+    let shrineStartTime = 0;
+
+    function playShrineSFX() {
+      try {
+        const ac = new (window.AudioContext || window.webkitAudioContext)();
+        const t = ac.currentTime;
+
+        // Heavy demonic shrine bell / gong strike
+        const freqs = Array.of(68, 102, 154, 231);
+        for (const f of freqs) {
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = f < 110 ? "sawtooth" : "triangle";
+          osc.frequency.setValueAtTime(f, t);
+          osc.frequency.exponentialRampToValueAtTime(f * 0.88, t + 2.2);
+          gain.gain.setValueAtTime(f < 110 ? 0.22 : 0.10, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 2.3);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(t);
+          osc.stop(t + 2.35);
+        }
+
+        // Sharp katana slash hiss
+        const bufferSize = ac.sampleRate * 0.35;
+        const noiseBuffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        const noise = ac.createBufferSource();
+        noise.buffer = noiseBuffer;
+        const filter = ac.createBiquadFilter();
+        filter.type = "bandpass";
+        filter.frequency.setValueAtTime(3200, t);
+        filter.frequency.exponentialRampToValueAtTime(600, t + 0.35);
+        const nGain = ac.createGain();
+        nGain.gain.setValueAtTime(0.28, t);
+        nGain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+        noise.connect(filter);
+        filter.connect(nGain);
+        nGain.connect(ac.destination);
+        noise.start(t);
+      } catch (_) {}
+    }
 
         // Deep Infinite Void sub-bass void hum
         const sub = ac.createOscillator();
@@ -1621,6 +1668,164 @@
       }
     }
 
+    function triggerShrineBreak(now) {
+      shrineStartTime = now;
+      shrineStrips = Array.of();
+      playShrineSFX();
+
+      // Slice the screen into 7 horizontal strips that violently shear left & right
+      const count = 7;
+      const stripH = canvas.height / count;
+      for (let i = 0; i < count; i++) {
+        const dir = i % 2 === 0 ? 1 : -1;
+        shrineStrips.push({
+          sy: (i / count) * (video.videoHeight || 480),
+          sh: (video.videoHeight || 480) / count,
+          y: i * stripH,
+          h: stripH + 2,
+          x: 0,
+          vx: dir * (22 + (i % 3) * 9),
+          alpha: 1.0
+        });
+      }
+    }
+
+    function drawMalevolentShrineBg(faces, now) {
+      const elapsed = now - shrineStartTime;
+      const zoom = 1.04 + Math.sin(elapsed * 0.001) * 0.03;
+
+      ctx.save();
+      // 1. Un-mirrored malevolentshrine.png backdrop with menacing slow pulse
+      ctx.translate(canvas.width * 0.5, canvas.height * 0.5);
+      ctx.scale(-zoom, zoom);
+      if (shrineImg.complete && shrineImg.naturalWidth > 0) {
+        ctx.drawImage(shrineImg, -canvas.width * 0.5, -canvas.height * 0.5, canvas.width, canvas.height);
+      } else {
+        const g = ctx.createRadialGradient(0, 0, 40, 0, 0, canvas.width * 0.75);
+        g.addColorStop(0, "#dc2626");
+        g.addColorStop(0.45, "#7f1d1d");
+        g.addColorStop(1, "#09090b");
+        ctx.fillStyle = g;
+        ctx.fillRect(-canvas.width * 0.5, -canvas.height * 0.5, canvas.width, canvas.height);
+      }
+      ctx.restore();
+
+      // Dark crimson atmospheric vignette
+      ctx.fillStyle = "rgba(127, 29, 29, 0.22)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // 2. Cut out YOU so you stand right in front of the Malevolent Shrine!
+      if (seg && video.videoWidth > 0) {
+        try {
+          const segRes = seg.segmentForVideo(video, now);
+          const mask = segRes.categoryMask;
+          if (mask) {
+            const mw = mask.width, mh = mask.height;
+            const maskArr = mask.getAsUint8Array();
+            pctx.clearRect(0, 0, personCanvas.width, personCanvas.height);
+            pctx.drawImage(video, 0, 0, personCanvas.width, personCanvas.height);
+            const imgData = pctx.getImageData(0, 0, personCanvas.width, personCanvas.height);
+            const px = imgData.data;
+            for (let y = 0; y < personCanvas.height; y++) {
+              const my = Math.min(mh - 1, Math.floor((y / personCanvas.height) * mh));
+              for (let x = 0; x < personCanvas.width; x++) {
+                const mx = Math.min(mw - 1, Math.floor((x / personCanvas.width) * mw));
+                if (maskArr.at(my * mw + mx) > 0) {
+                  px[(y * personCanvas.width + x) * 4 + 3] = 0;
+                }
+              }
+            }
+            pctx.putImageData(imgData, 0, 0);
+            ctx.drawImage(personCanvas, 0, 0, canvas.width, canvas.height);
+          }
+        } catch (_) {}
+      }
+
+      // 3. Sukuna's Glowing Blood-Red Eyes & Black Cursed Facial Markings
+      if (faces && faces.length) {
+        for (const f of faces) {
+          const headW = Math.max(90, Math.hypot((f.at(234).x - f.at(454).x) * canvas.width, (f.at(234).y - f.at(454).y) * canvas.height));
+          const eyePts = Array.of(f.at(468) || f.at(33), f.at(473) || f.at(263));
+          const irisR = Math.max(4, headW * 0.042);
+
+          for (const ep of eyePts) {
+            const ex = ep.x * canvas.width, ey = ep.y * canvas.height;
+            ctx.fillStyle = "#ef4444";
+            ctx.beginPath();
+            ctx.arc(ex, ey, irisR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#09090b";
+            ctx.beginPath();
+            ctx.arc(ex, ey, irisR * 0.42, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Black Sukuna markings under eyes & forehead bridge
+          ctx.strokeStyle = "#09090b";
+          ctx.lineWidth = Math.max(3, headW * 0.025);
+          ctx.lineCap = "round";
+          const c1 = f.at(205), c2 = f.at(425);
+          ctx.beginPath();
+          ctx.moveTo(c1.x * canvas.width - headW * 0.08, c1.y * canvas.height - headW * 0.04);
+          ctx.lineTo(c1.x * canvas.width + headW * 0.06, c1.y * canvas.height + headW * 0.05);
+          ctx.moveTo(c2.x * canvas.width + headW * 0.08, c2.y * canvas.height - headW * 0.04);
+          ctx.lineTo(c2.x * canvas.width - headW * 0.06, c2.y * canvas.height + headW * 0.05);
+          ctx.stroke();
+        }
+      }
+
+      // 4. Rising Hell-Embers & Ash
+      ctx.save();
+      for (let i = 0; i < 26; i++) {
+        const ex = (i * 113 + Math.sin(now * 0.003 + i) * 40 + canvas.width) % canvas.width;
+        const ey = canvas.height - ((now * (0.22 + (i % 4) * 0.06) + i * 85) % canvas.height);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(239, 68, 68, 0.85)" : "rgba(251, 146, 60, 0.8)";
+        ctx.beginPath();
+        ctx.arc(ex, ey, 2 + (i % 3), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // 5. Sliced Webcam Reality Strips Shearing Off-Screen with Glowing Katana Cuts
+      for (let i = shrineStrips.length - 1; i >= 0; i--) {
+        const s = shrineStrips.at(i);
+        s.x += s.vx;
+        s.vx *= 1.08;
+        s.alpha -= 0.032;
+
+        if (s.alpha <= 0 || Math.abs(s.x) > canvas.width) {
+          shrineStrips.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, s.alpha);
+        if (video.videoWidth > 0) {
+          ctx.drawImage(video, 0, s.sy, video.videoWidth, s.sh, s.x, s.y, canvas.width, s.h);
+        }
+        // Razor-sharp glowing crimson & white slash line along each cut edge
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + canvas.width, s.y);
+        ctx.stroke();
+
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.lineTo(s.x + canvas.width, s.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 6. Opening Manga Crimson-Black Impact Flash
+      if (elapsed < 260) {
+        ctx.fillStyle = elapsed < 110 ? "rgba(9, 9, 11, 0.88)" : "rgba(220, 38, 38, 0.65)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+    }
 
     function drawGroxHead(face) {
       if (!face) return;
@@ -1827,10 +2032,20 @@
         if (ivActive && !ivWasActive) {
           triggerUnlimitedVoidBreak();
         }
-        ivWasActive = Boolean(ivActive);
- if (ivActive || ivBreakShards.length > 0) {
+              ivWasActive = Boolean(ivActive);
+        const shrineActive = act && (act.title === "MALEVOLENT SHRINE" || act.title.includes("MALEVOLENT SHRINE WINS!"));
+        if (shrineActive && !shrineWasActive) {
+          triggerShrineBreak(now);
+        }
+        shrineWasActive = Boolean(shrineActive);
+
+        if (ivActive || ivBreakShards.length > 0) {
           drawUnlimitedVoidBg(faces, now);
         }
+        if (shrineActive || shrineStrips.length > 0) {
+          drawMalevolentShrineBg(faces, now);
+        }
+
 
         if(act){
           let bg=act.bg,t=act.bg+"66";
