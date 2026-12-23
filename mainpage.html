@@ -130,6 +130,7 @@
       <a href="index.html" class="btn" style="text-decoration:none">🏠 Cover</a>
       <button id="toggle-signs-btn" class="btn">📜 Hide Commands</button>
       <button id="stop-all-btn" class="btn">⏹ Stop Effects</button>
+            <button id="snap-btn" class="btn" style="background:#0f766e;border-color:#2dd4bf">📸 2s Snap</button>
       <button id="cal-btn" class="btn">🎙️ Calibrate Noah's Voice</button>
       <button id="start-btn" class="btn">Start Camera & Mic</button>
     </div>
@@ -221,6 +222,34 @@
     const personaAudio = new Audio("disturbingthepeace.mp3");
     personaAudio.addEventListener("ended", () => { personaPlaying = false; personaUntil = 0; });
     const bigRagaAudio = new Audio("bigraga.mp3");
+     const jackpotAudio = new Audio("jackpot.mp3");
+ const biteAudio = new Audio("bite.mp3");
+ const cryAudio = new Audio("cry.mp3");
+ let cryPlaying = false, snapUntil = 0;
+
+ function takeSnapScreenshot() {
+   try {
+     const out = document.createElement("canvas");
+     out.width = canvas.width;
+     out.height = canvas.height;
+     const octx = out.getContext("2d");
+     octx.save();
+     octx.translate(out.width, 0);
+     octx.scale(-1, 1);
+     if (video.videoWidth > 0) octx.drawImage(video, 0, 0, out.width, out.height);
+     octx.drawImage(canvas, 0, 0, out.width, out.height);
+     octx.restore();
+     const link = document.createElement("a");
+     link.download = `jjk-capture-${Date.now()}.png`;
+     link.href = out.toDataURL("image/png");
+     link.click();
+   } catch (_) {}
+ }
+
+ document.getElementById("snap-btn").addEventListener("click", () => {
+   snapUntil = performance.now() + 2000;
+ });
+
     function playInfiniteVoidSFX() {
       try {
         const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -322,6 +351,10 @@
       hakariWasActive = false; hakariJackpotAura = false; hakariSlotState = null;
       try {
         personaAudio.pause(); personaAudio.currentTime = 0;
+             jackpotAudio.pause(); jackpotAudio.currentTime = 0;
+     biteAudio.pause(); biteAudio.currentTime = 0;
+     cryAudio.pause(); cryAudio.currentTime = 0; cryPlaying = false;
+
         bigRagaAudio.pause(); bigRagaAudio.currentTime = 0;
         if ("speechSynthesis" in window) window.speechSynthesis.cancel();
       } catch (_) {}
@@ -370,6 +403,22 @@
         if (transcript.includes("rika")) rikaUntil = now + 6000;
         if (transcript.includes("kfc")) kfcUntil = now + 5000;
         if (transcript.includes("nue")) nueUntil = now + 5000;
+     if (transcript.includes("jackpot") || transcript.includes("tuca donka")) {
+       hakariJackpotAura = true;
+       jackpotAudio.currentTime = 0;
+       jackpotAudio.play().catch(() => {});
+     }
+     if (transcript.includes("bite") || transcript.includes("was that the bite")) {
+       biteAudio.currentTime = 0;
+       biteAudio.play().catch(() => {});
+     }
+     if (transcript.includes("cry") || transcript.includes("sad")) {
+       if (!cryPlaying) {
+         cryPlaying = true;
+         cryAudio.currentTime = 0;
+         cryAudio.play().catch(() => {});
+       }
+     }
 
         if (transcript.includes("i have potential") || transcript.includes("mahoraga")) {
           ragaUntil = now + 8000;
@@ -1897,6 +1946,121 @@
         ctx.restore();
       }
     }
+    function drawRestoredAnimeEffects(face, hands, now) {
+      const cx = canvas.width * 0.5, cy = canvas.height * 0.5;
+
+      // 1. DIO's Za Warudo (Inverted Time-Stop Ripple & Clock Rings)
+      if (now < zaWarudoUntil) {
+        ctx.save();
+        ctx.globalCompositeOperation = "difference";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.strokeStyle = "#facc15";
+        ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(cx, cy, 180 + Math.sin(now * 0.02) * 18, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 2. Limitless: Infinity Barrier Dome Around User
+      if (now < infinityUntil) {
+        const bx = face ? face.at(1).x * canvas.width : cx;
+        const by = face ? face.at(1).y * canvas.height + 40 : cy;
+        const r = 210 + Math.sin(now * 0.015) * 12;
+        ctx.save();
+        const ig = ctx.createRadialGradient(bx, by, r * 0.65, bx, by, r * 1.15);
+        ig.addColorStop(0, "rgba(56, 189, 248, 0)");
+        ig.addColorStop(0.75, "rgba(56, 189, 248, 0.28)");
+        ig.addColorStop(1, "rgba(224, 242, 254, 0)");
+        ctx.fillStyle = ig;
+        ctx.beginPath(); ctx.arc(bx, by, r * 1.15, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(186, 230, 253, 0.75)";
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+
+      // 3. Nue Lightning Wings (Both Voice & Ten Shadows Nue)
+      const nueActive = now < nueUntil || (act && act.shadow === "nue");
+      if (nueActive) {
+        const bx = face ? face.at(1).x * canvas.width : cx;
+        const by = face ? face.at(1).y * canvas.height + 90 : cy + 60;
+        const flap = Math.sin(now * 0.018) * 35;
+        ctx.save();
+        ctx.fillStyle = "rgba(234, 88, 12, 0.72)";
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 4;
+        // Left & Right Shikigami Wings
+        ctx.beginPath();
+        ctx.moveTo(bx - 50, by);
+        ctx.quadraticCurveTo(bx - 260, by - 140 + flap, bx - 410, by - 20 - flap);
+        ctx.lineTo(bx - 210, by + 65);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(bx + 50, by);
+        ctx.quadraticCurveTo(bx + 260, by - 140 + flap, bx + 410, by - 20 - flap);
+        ctx.lineTo(bx + 210, by + 65);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+
+        if (Math.random() > 0.35) {
+          drawLightningArc(bx - 240, by - 60, bx + 240, by - 60, "#facc15", 3.5);
+        }
+        ctx.restore();
+      }
+
+      // 4. Ten Shadows Pool & Shikigami Silhouettes (Toad / Divine Dogs / Nue)
+      if (act && act.shadow) {
+        ctx.save();
+        const sg = ctx.createRadialGradient(cx, canvas.height - 30, 20, cx, canvas.height - 30, 340);
+        sg.addColorStop(0, "rgba(9, 9, 11, 0.95)");
+        sg.addColorStop(0.7, "rgba(15, 23, 42, 0.75)");
+        sg.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.fillStyle = sg;
+        ctx.beginPath(); ctx.ellipse(cx, canvas.height - 30, 340, 85, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.font = "110px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        const icon = act.shadow === "toad" ? "🐸" : act.shadow === "dogs" ? "🐺🐺" : "🦅⚡";
+        ctx.fillText(icon, cx, canvas.height - 75);
+        ctx.restore();
+      }
+
+      // 5. Yuta's Queen of Curses: Rika Manifestation
+      if (now < rikaUntil) {
+        const rx = cx + 210, ry = cy - 60 + Math.sin(now * 0.008) * 14;
+        ctx.save();
+        const rg = ctx.createRadialGradient(rx, ry, 25, rx, ry, 185);
+        rg.addColorStop(0, "rgba(243, 232, 255, 0.85)");
+        rg.addColorStop(0.55, "rgba(126, 34, 206, 0.65)");
+        rg.addColorStop(1, "rgba(59, 7, 100, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.arc(rx, ry, 185, 0, Math.PI * 2); ctx.fill();
+
+        // Glowing Rika Eye in the Cursed Cloud
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.ellipse(rx, ry, 34, 18, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath(); ctx.arc(rx, ry, 11, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+
+      // 6. KFC Mode
+      if (now < kfcUntil) {
+        ctx.save();
+        ctx.translate(canvas.width, 0);
+        ctx.scale(-1, 1);
+        ctx.font = "900 42px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#fef08a";
+        ctx.fillText("🍗 IT'S FINGER LICKIN' GOOD! 🍗", cx, 110);
+        ctx.restore();
+      }
+    }
 
     async function predict() {
       try {
@@ -2042,6 +2206,30 @@
           personaEye = { x: (speaker.at(33).x + speaker.at(133).x) / 2, y: (speaker.at(33).y + speaker.at(133).y) / 2 };
         }
         if (now < personaUntil) drawPersonaCutIn(personaEye.x, personaEye.y, now);
+        drawRestoredAnimeEffects(face, displayHands, now);
+
+        if (snapUntil > 0) {
+          const rem = snapUntil - now;
+          if (rem <= 0) {
+            snapUntil = 0;
+            takeSnapScreenshot();
+            ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+          } else {
+            ctx.save();
+            ctx.translate(canvas.width, 0);
+            ctx.scale(-1, 1);
+            ctx.font = "900 72px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillStyle = "#2dd4bf";
+            ctx.strokeStyle = "#09090b";
+            ctx.lineWidth = 6;
+            const secText = `📸 ${(rem / 1000).toFixed(1)}s`;
+            ctx.strokeText(secText, canvas.width * 0.5, canvas.height * 0.5);
+            ctx.fillText(secText, canvas.width * 0.5, canvas.height * 0.5);
+            ctx.restore();
+          }
+        }
 
         updateAndDrawDomainShards();
 
