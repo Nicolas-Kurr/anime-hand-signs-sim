@@ -435,16 +435,34 @@
         freqData = new Uint8Array(analyser.frequencyBinCount);
         src.connect(analyser);
 
-        statusText.textContent = "Status: 2/4 Loading MediaPipe Vision...";
+               statusText.textContent = "Status: 2/4 Loading MediaPipe Vision...";
         const HOST = "https://googleapis.com";
-        const CDN = "https://jsdelivr.net";
+        const CDNS = Array.of(
+          "https://esm.run",
+          "https://unpkg.com",
+          "https://jsdelivr.net"
+        );
         const HAND_MOD = ["https:/", HOST, "mediapipe-models", "hand_landmarker", "hand_landmarker", "float16", "latest", "hand_landmarker.task"].join("/");
         const FACE_MOD = ["https:/", HOST, "mediapipe-models", "face_landmarker", "face_landmarker", "float16", "latest", "face_landmarker.task"].join("/");
         const SEG_MOD = ["https:/", HOST, "mediapipe-models", "image_segmenter", "selfie_segmenter", "float16", "latest", "selfie_segmenter.tflite"].join("/");
 
-        const { HandLandmarker, FaceLandmarker, ImageSegmenter, FilesetResolver } = await import(`${CDN}/vision_bundle.mjs`);
+        let mp = null, activeCdn = CDNS.at(0);
+        for (const cdn of CDNS) {
+          try {
+            mp = await Promise.race(Array.of(
+              import(`${cdn}/vision_bundle.mjs`),
+              new Promise((_, rej) => setTimeout(() => rej(new Error("CDN timeout")), 6000))
+            ));
+            activeCdn = cdn;
+            break;
+          } catch (_) {}
+        }
+        if (!mp) throw new Error("Could not reach MediaPipe CDN. Check your internet/ad-blocker.");
+        const { HandLandmarker, FaceLandmarker, ImageSegmenter, FilesetResolver } = mp;
+
         statusText.textContent = "Status: 3/4 Loading WASM engine...";
-        const v = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+        const v = await FilesetResolver.forVisionTasks(`${activeCdn}/wasm`);
+
         statusText.textContent = "Status: 4/4 Loading 20-Hand, Face & Domain Segmentation models...";
 
         const createModels = async (delegate) => Promise.all(Array.of(
